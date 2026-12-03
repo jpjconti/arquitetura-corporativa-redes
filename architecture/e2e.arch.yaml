@@ -150,48 +150,48 @@ elements:
             kind: block
             name: Autonomous Domain Fixed
             children:
-              - { id: fixed-controller, name: Fixed Controller MCP Domain, portal: FIXED CONTROLLER, rows: 2 }
-              - { id: fixed-ems, name: EMS }
-              - { id: fixed-data, name: Data Layer }
-              - { id: fixed-twin, name: Twin & Closed Loop Domain }
+              - { id: fixed-controller, name: Fixed Controller MCP Domain, portal: [FIXED CONTROLLER, CONTROLLER DOMAIN FIXED, MCP DOMAIN FIXED], rows: 2 }
+              - { id: fixed-ems, name: EMS, portal: EMS DOMAIN FIXED }
+              - { id: fixed-data, name: Data Layer, portal: DATA LAYER DOMAIN FIXED }
+              - { id: fixed-twin, name: Twin & Closed Loop Domain, portal: DIGITAL TWIN DOMAIN FIXED }
               - { id: fixed-agents, name: Agents Domain }
           - id: dom-ran
             kind: block
             name: Autonomous Domain RAN
             children:
-              - { id: ran-controller, name: RAN Controller MCP Domain, portal: RAN CONTROLLER }
+              - { id: ran-controller, name: RAN Controller MCP Domain, portal: [RAN CONTROLLER, CONTROLLER DOMAIN RAN, MCP DOMAIN RAN] }
               - { id: near-rt-ric, name: Near-RT RIC }
-              - { id: ran-ems, name: EMS }
-              - { id: ran-data, name: Data Layer }
-              - { id: ran-twin, name: Twin & Closed Loop Domain }
+              - { id: ran-ems, name: EMS, portal: EMS DOMAIN RAN }
+              - { id: ran-data, name: Data Layer, portal: DATA LAYER DOMAIN RAN }
+              - { id: ran-twin, name: Twin & Closed Loop Domain, portal: DIGITAL TWIN DOMAIN RAN }
               - { id: ran-agents, name: Agents Domain }
           - id: dom-core
             kind: block
             name: Autonomous Domain Core & Plataformas
             children:
-              - { id: core-controller, name: Core / Plataform Controller MCP Domain, portal: CORE CONTROLLER, rows: 2 }
-              - { id: core-ems, name: EMS }
-              - { id: core-data, name: Data Layer }
-              - { id: core-twin, name: Twin & Closed Loop Domain }
+              - { id: core-controller, name: Core / Plataform Controller MCP Domain, portal: [CORE CONTROLLER, CONTROLLER DOMAIN CORE & PLATAFORMAS, MCP DOMAIN CORE & PLATAFORMAS], rows: 2 }
+              - { id: core-ems, name: EMS, portal: EMS DOMAIN CORE & PLATAFORMAS }
+              - { id: core-data, name: Data Layer, portal: DATA LAYER DOMAIN CORE & PLATAFORMAS }
+              - { id: core-twin, name: Twin & Closed Loop Domain, portal: DIGITAL TWIN DOMAIN CORE & PLATAFORMAS }
               - { id: core-agents, name: Agents Domain }
           - id: dom-transport
             kind: block
             name: Autonomous Domain Transport
             children:
-              - { id: sdn-controllers, name: SDN Controllers MCP Domain, portal: [SDTN, SDN IP, SDN OPT], rows: 2 }
-              - { id: transport-ems, name: EMS }
-              - { id: transport-data, name: Data Layer }
-              - { id: transport-twin, name: Twin & Closed Loop Domain }
+              - { id: sdn-controllers, name: SDN Controllers MCP Domain, portal: [SDTN, SDN IP, SDN OPT, CONTROLLER DOMAIN TRANSPORT, MCP DOMAIN TRANSPORT], rows: 2 }
+              - { id: transport-ems, name: EMS, portal: EMS DOMAIN TRANSPORT }
+              - { id: transport-data, name: Data Layer, portal: DATA LAYER DOMAIN TRANSPORT }
+              - { id: transport-twin, name: Twin & Closed Loop Domain, portal: DIGITAL TWIN DOMAIN TRANSPORT }
               - { id: transport-agents, name: Agents Domain }
               - { id: transport-copilots, name: Domain Copilots }
           - id: dom-cloud
             kind: block
             name: Autonomous Domain Cloud
             children:
-              - { id: cloud-controllers, name: Cloud Controllers MCP Domain, portal: CLOUD CONNECTORS, rows: 2 }
-              - { id: cloud-ems, name: EMS }
-              - { id: cloud-data, name: Data Layer }
-              - { id: cloud-twin, name: Twin & Closed Loop Domain }
+              - { id: cloud-controllers, name: Cloud Controllers MCP Domain, portal: [CLOUD CONNECTORS, CONTROLLER DOMAIN CLOUD, MCP DOMAIN CLOUD], rows: 2 }
+              - { id: cloud-ems, name: EMS, portal: EMS DOMAIN CLOUD }
+              - { id: cloud-data, name: Data Layer, portal: DATA LAYER DOMAIN CLOUD }
+              - { id: cloud-twin, name: Twin & Closed Loop Domain, portal: DIGITAL TWIN DOMAIN CLOUD }
               - { id: cloud-agents, name: Agents Domain }
               - { id: cloud-copilots, name: Domain Copilots }
 
