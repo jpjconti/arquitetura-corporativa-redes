@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from . import architecture
 from .config import get_settings
 from .db import SessionLocal
+from .migrate import upgrade_head
 from .models import User
 from .routers import ai, auth, code, users
 from .routers import architecture as architecture_router
@@ -43,6 +44,8 @@ def bootstrap() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if get_settings().migrate_on_startup:
+        upgrade_head()
     bootstrap()
     yield
 

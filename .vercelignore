@@ -1,0 +1,13 @@
+# Não enviados à Vercel (o build roda lá a partir do código-fonte)
+.git
+.github
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/node_modules
+frontend/dist
+docker-compose.yml
+Dockerfile

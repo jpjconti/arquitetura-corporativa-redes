@@ -1,0 +1,2 @@
+# Dependências lidas pela Vercel na raiz do repositório. A lista real fica no backend.
+-r backend/requirements.txt

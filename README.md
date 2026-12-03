@@ -15,6 +15,9 @@ docker compose up -d --build
 open http://localhost:8000        # entre com ADMIN_USERNAME / ADMIN_PASSWORD
 ```
 
+Para publicar na **Vercel** (FastAPI serverless + Neon Postgres), siga o passo a passo em
+[`docs/07-operacao.md`](docs/07-operacao.md#vercel-alternativa-serverless--rnf-005).
+
 Trazer os dados do portal antigo:
 
 ```bash

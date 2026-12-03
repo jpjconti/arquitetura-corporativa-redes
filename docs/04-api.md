@@ -16,7 +16,7 @@ para as chamadas). Perfis: **L** leitura, **E** editor, **A** admin; "—" = pú
 | `GET /landscape` | L | `LandscapeData` + `revision` |
 | `PUT /landscape?baseRevision=N` | E | grava o cadastro inteiro; 409 se a revisão mudou; resposta `{revision, counts, dropped}` |
 | `GET /assets/{id}` | L | `{id, content}` |
-| `PUT /assets/{id}` | E | `{content}` (até 8 MB) → 204 |
+| `PUT /assets/{id}` | E | `{content}` (até 8 MB; 4 MB na Vercel) → 204 |
 | `GET /audit?limit=50` | E | últimos eventos |
 | `GET /architecture/e2e` | L | versão atual `{version, yaml, author, createdAt, comment}` |
 | `PUT /architecture/e2e` | E | `{yaml, baseVersion?, comment?}` → nova versão; 422 inválido; 409 conflito |

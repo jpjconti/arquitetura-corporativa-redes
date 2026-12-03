@@ -6,6 +6,8 @@
 | RNF-002 | Implantação | Migrações aplicadas automaticamente na subida do container (`alembic upgrade head`). | implementado | `Dockerfile` |
 | RNF-003 | Dependências | Nenhuma dependência de Firebase ou serviço Google em tempo de execução; IA é opcional. | implementado | `package.json`, `requirements.txt` |
 | RNF-004 | Dados | PostgreSQL 16 como banco único; esquema versionado por Alembic. | implementado | `backend/alembic/` |
+| RNF-005 | Implantação | Alternativa serverless na **Vercel**: FastAPI como Vercel Function (Fluid compute), frontend promovido ao CDN, Postgres pelo Marketplace (Neon) com conexão em pool, migrações na inicialização com trava (advisory lock). | implementado | `vercel.json`, `pyproject.toml`, `docs/07-operacao.md` |
+| RNF-006 | Implantação | A conexão com o banco aceita URLs `postgres://`/`postgresql://` (formato do Neon/Vercel) e funciona atrás de PgBouncer em modo de transação (sem prepared statements). | implementado | `test_database_url_normalization` |
 | RNF-010 | Segurança | Senhas com Argon2; sessões guardadas como SHA-256 do token; cookie HttpOnly, SameSite=Lax, `Secure` configurável. | implementado | `security.py`, testes de login |
 | RNF-011 | Segurança | Escritas em `/api` vindas de outra origem são recusadas (403). | implementado | `test_cross_origin_write_blocked` |
 | RNF-012 | Segurança | Chaves de IA e credenciais só em variáveis de ambiente do servidor; nada sensível no bundle do frontend. | implementado | revisão de código |
