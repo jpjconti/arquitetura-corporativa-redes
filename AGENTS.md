@@ -50,6 +50,7 @@ frontend/                  React 19 + TypeScript + Vite + Tailwind 4
   src/hooks/useLandscape.ts estado central do cadastro
 docs/                      documentação (ver docs/README.md)
 Dockerfile, docker-compose.yml, .env.example
+index.py, vercel.json, requirements.txt, .python-version   deploy na Vercel (docs/07-operacao.md)
 ```
 
 ## Como funciona (fluxos principais)
