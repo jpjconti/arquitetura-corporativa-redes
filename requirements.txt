@@ -1,2 +1,13 @@
-# Dependências lidas pela Vercel na raiz do repositório. A lista real fica no backend.
--r backend/requirements.txt
+# Dependências de produção (lidas pela Vercel e pelo Dockerfile). Fonte única.
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+sqlalchemy==2.0.40
+psycopg[binary]==3.2.6
+alembic==1.15.2
+pydantic==2.11.3
+pydantic-settings==2.9.1
+argon2-cffi==23.1.0
+pyyaml==6.0.2
+httpx==0.28.1
+google-genai==1.13.0
+openai==1.76.0

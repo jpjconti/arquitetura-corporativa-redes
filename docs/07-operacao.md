@@ -42,7 +42,7 @@ Postgres vem do Marketplace (Neon). O repositório já traz o necessário:
 | Arquivo | Papel |
 |---------|-------|
 | `index.py` | entrada que a Vercel detecta; importa `backend/app/main.py` |
-| `requirements.txt` | aponta para `backend/requirements.txt` |
+| `requirements.txt` | dependências de produção (fonte única; `backend/requirements.txt` aponta para ele) |
 | `.python-version` | Python 3.12 |
 | `vercel.json` | build do frontend (copiado para `backend/static`) e `maxDuration` de 60 s |
 | `.vercelignore` | arquivos que não sobem |
