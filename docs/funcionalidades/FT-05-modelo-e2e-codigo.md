@@ -1,17 +1,19 @@
 # FT-05 · Editor e versões do modelo E2E
 
-**Status:** implementado · **Requisitos:** RF-031 a RF-035 · **Perfis:** leitura (pré-visualiza), editor/admin (salva)
+**Status:** implementado · **Requisitos:** RF-031 a RF-035 · **Perfis:** leitura (valida), editor/admin (salva)
 
 ## Objetivo
 Manter o desenho como código: mudar o E2E é editar texto, com validação, histórico e autoria.
 
 ## Comportamento
-- Aba "Código do modelo" no inspetor: editor YAML (fonte mono, fundo escuro).
-- **Pré-visualizar** (ou Ctrl+Enter) redesenha o mapa localmente; erros aparecem com a linha.
+- Fica em **Editar → Mapa E2E · código do modelo** (primeiro card da área de edição), junto com o
+  restante da manutenção do portal; o mapa da página inicial é só leitura.
+- Editor YAML (fonte mono, fundo escuro). **Validar** (ou Ctrl+Enter) confere o modelo contra o
+  cadastro atual: total de elementos, relações, componentes e quantos apontam para categorias que
+  não existem. Erros aparecem com a linha. **Descartar** volta para a versão salva.
 - **Salvar versão** (editor/admin) grava nova versão; se outra pessoa salvou antes → conflito (409)
   com o nome de quem salvou.
 - **Histórico** lista versões (número, autor, data, comentário). **.yaml** baixa o modelo atual.
-- "Ver no código" no inspetor abre a aba de código.
 - Regras de validação: `elements` obrigatório; `id` único, só letras, números e hífen; `kind` em
   zone/layer/block/capability/actor; `at` com 4 números; elemento de primeiro nível precisa de `at`;
   relações só entre ids existentes. As mesmas regras rodam no navegador e no servidor.
@@ -19,7 +21,7 @@ Manter o desenho como código: mudar o E2E é editar texto, com validação, his
 ## Onde está no código
 | Camada | Arquivos |
 |--------|----------|
-| Frontend | `E2EMap.tsx` (aba código), `engine.ts` (`buildModel`) |
+| Frontend | `E2EModelEditor.tsx` (card em Editar), `engine.ts` (`buildModel`) |
 | Backend | `app/architecture.py` (`validate`, `save_version`), `app/routers/architecture.py` |
 | API | `GET/PUT /api/architecture/e2e`, `GET /api/architecture/e2e/versions[/{n}]`, `POST /api/architecture/e2e/validate`, `GET /api/architecture/e2e/export` |
 

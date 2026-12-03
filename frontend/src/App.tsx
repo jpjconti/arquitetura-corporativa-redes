@@ -52,6 +52,8 @@ import { MermaidViewer } from "./components/MermaidViewer";
 import { ExportButton } from "./components/ExportButton";
 import { DocumentationView } from "./components/DocumentationView";
 import { E2EArchitectureView } from "./components/E2EArchitectureView";
+import { E2ELayerTree } from "./components/E2ELayerTree";
+import { E2EModelEditor } from "./components/E2EModelEditor";
 import { GroupArchitectureViewer } from "./components/GroupArchitectureViewer";
 import { UseCaseViewer } from "./components/UseCaseViewer";
 import { ImageUploader } from "./components/ImageUploader";
@@ -240,7 +242,7 @@ export default function App() {
   const [showUsersPanel, setShowUsersPanel] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 768);
-  const [isMacroCamadasOpen, setIsMacroCamadasOpen] = useState(false);
+  const [isMacroCamadasOpen, setIsMacroCamadasOpen] = useState(true);
   const [isTagsOpen, setIsTagsOpen] = useState(false);
   const [categoryViewModes, setCategoryViewModes] = useState<Record<string, "table" | "sankey">>({});
   const [groupViewModes, setGroupViewModes] = useState<Record<string, "componentes" | "sankey" | "heatmap" | "architecture">>({});
@@ -876,6 +878,10 @@ export default function App() {
                         exit={{ height: 0, opacity: 0 }}
                         className="overflow-hidden space-y-1 pl-1"
                       >
+                        {viewMode === "e2e" ? (
+                          <E2ELayerTree onPick={() => { if (window.innerWidth < 768) setIsSidebarOpen(false); }} />
+                        ) : (
+                        <>
                         {data.groups.map(group => {
                           const groupCategories = data.categories.filter(c => c.groupId === group.id);
                           const isGroupExpanded = sidebarExpandedGroups.has(group.id);
@@ -1058,6 +1064,8 @@ export default function App() {
                             </div>
                           );
                         })}
+                        </>
+                        )}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -1945,8 +1953,17 @@ export default function App() {
               className="flex-1 h-full overflow-y-auto bg-slate-50 p-4 md:p-8"
             >
               <div className="max-w-5xl mx-auto">
-                {/* E2E Architecture Editor card inside Admin Editor */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-8 space-y-4">
+                {/* Código do modelo do mapa E2E (página inicial) */}
+                <div className="mb-6">
+                  <E2EModelEditor data={data} canEdit={isAuthenticated} />
+                </div>
+
+                {/* Diagrama legado (imagem / Mermaid), mantido para consulta */}
+                <details className="group mb-8">
+                  <summary className="cursor-pointer list-none flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 px-1 mb-3">
+                    <span className="inline-block transition-transform group-open:rotate-90">›</span> Diagrama legado (imagem e Mermaid)
+                  </summary>
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                   <div>
                     <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-1.5">
                       <Workflow size={14} className="text-indigo-500" />
@@ -1993,6 +2010,7 @@ export default function App() {
                     <span>Se ambas as opções forem preenchidas, será mostrado um seletor para alternar em tempo real na página inicial.</span>
                   </div>
                 </div>
+                </details>
 
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 pb-8 border-b border-slate-200">
                   <div className="flex-1 flex flex-col gap-4">

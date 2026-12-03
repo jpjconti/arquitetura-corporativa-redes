@@ -264,7 +264,10 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
 
   return (
     <div className="max-w-[1850px] mx-auto space-y-8 pb-12 animate-fade-in">
-      {/* 1. Header with Macro Information */}
+      {/* 1. Destaque da página inicial: mapa E2E como código, em modo Auto */}
+      <E2EMap data={data} />
+
+      {/* 2. Informações do projeto */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-3 max-w-3xl">
           <div className="flex items-center gap-2">
@@ -313,9 +316,6 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
           </div>
         </div>
       </div>
-
-      {/* 2. Mapa E2E como código (navegável, níveis 0/1/2) */}
-      <E2EMap data={data} canEdit={isAuthenticated} />
 
       {/* 3. Diagrama legado (imagem / Mermaid / C4 builder), mantido para consulta */}
       <details className="group" open={showLegacy} onToggle={(e) => setShowLegacy((e.target as HTMLDetailsElement).open)}>

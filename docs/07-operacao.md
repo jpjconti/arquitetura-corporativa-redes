@@ -114,6 +114,29 @@ docker compose exec app python -m app.cli export-code /tmp/arq.acd.yaml --images
 docker compose cp app:/tmp/arq.acd.yaml .
 ```
 
+## Carga e manutenção do cadastro
+
+O mapa E2E desenha **caixas**; os **sistemas** vêm do cadastro. Cada componente do mapa tem a chave
+`portal:` com o título de uma **categoria** do cadastro, e mostra os sistemas dessa categoria. Com o
+cadastro vazio, o mapa aparece inteiro, mas todos os componentes ficam como lacuna (0 sistemas).
+
+Estrutura do cadastro: **grupo** (macro camada) → **categoria** (componente) → **sistema**, com
+**tags** (domínios, OBSOLETO etc.) nos sistemas. Só `admin` e `editor` alteram; `viewer` só lê.
+
+| Situação | Como fazer | Efeito |
+|----------|------------|--------|
+| Carga inicial a partir do portal antigo | `python -m app.cli import-firestore` com `DATABASE_URL` apontando para o banco (na Vercel: o valor de `DATABASE_URL_UNPOOLED`) | substitui o cadastro inteiro (inclui tags, casos de uso e imagens) |
+| Montar ou trocar tudo de uma vez, revisado como código | cabeçalho → **Código** → exportar `.acd.yaml`, editar, **Importar código** (mostra uma prévia antes de aplicar) | substitui o cadastro; se o arquivo tiver a seção `e2e`, salva também uma nova versão do mapa |
+| Carga em planilha | **Edit** → **Import CSV** (as 10 primeiras colunas do CSV exportado) | acrescenta grupos, categorias e sistemas |
+| Ajustes do dia a dia | **Edit** → adicionar grupo, categoria, sistema ou tag; clicar num item para editar | grava na hora; se outra pessoa salvou antes, o portal avisa (conflito) |
+| Mudar o desenho do mapa | **Edit** → **Mapa E2E · código do modelo** → Validar → Salvar versão | nova versão do mapa (com autor e histórico) |
+| Ligar um componente do mapa a uma categoria | no código do modelo, `portal: TÍTULO DA CATEGORIA` (ignora maiúsculas, acentos e espaços) | os sistemas da categoria passam a aparecer na caixa |
+
+Depois de qualquer carga, abra o mapa em **Cobertura** e a lista em **Macro camadas**: o que estiver
+em rosa é lacuna (categoria sem sistemas) ou `portal:` sem categoria correspondente (a validação em
+Editar → Mapa E2E conta quantos são). Exportações (`.acd.yaml`, CSV) servem de backup antes de
+cargas que substituem o cadastro.
+
 ## Migração do portal antigo (Firebase)
 
 O Firestore do portal anterior hoje permite leitura pública, então dá para copiar direto:

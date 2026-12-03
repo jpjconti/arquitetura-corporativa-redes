@@ -65,7 +65,7 @@ elements:
   - id: service-provisioning            # único; letras, números e hífen; vira o link #service-provisioning
     kind: layer                         # zone | layer | block | capability | actor
     name: Automated Service Provisioning & Activation
-    desc: Texto do inspetor.
+    desc: Descrição da caixa (exibida no mapa e nas exportações).
     at: [240, 432, 640, 150]            # x, y, largura, altura (obrigatório no primeiro nível)
     grid: { cols: 4 }                   # filhos sem "at" são distribuídos neste grid
     children:

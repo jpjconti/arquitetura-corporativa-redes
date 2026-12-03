@@ -13,7 +13,7 @@ Todo componente novo segue estas regras. A implementação usa **Tailwind CSS 4*
 3. **Do panorama ao detalhe.** Cada tela abre no nível mais alto e deixa aproximar (cards que
    expandem, mapa com zoom semântico, abas por camada).
 4. **Mesma linguagem em todas as visões.** Camada = índigo, componente = sky, sistema = chip branco
-   com inicial colorida, lacuna = rosa tracejado. Vale para mapa, listas, heatmap e inspetor.
+   com inicial colorida, lacuna = rosa tracejado. Vale para mapa, listas (Macro camadas) e heatmap.
 5. **Celular é primeira classe.** Tudo funciona com o polegar a partir de 360 px.
 
 ## 2. Tokens
@@ -79,10 +79,10 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 ┌──────────────────────────── cabeçalho 56 px (branco, borda inferior) ──────────────────────────┐
 │ ☰  [■] ARQUITETURA CROSS DOMAIN   [ busca ]   ● SERVIDOR ATIVO │ Código Usuários Nome RAG Edit ⚙ ⇥ │
 ├─────────────── barra lateral 256 px ───┬──────────── conteúdo (slate-50, rolagem) ───────────────┤
-│ NAVEGAÇÃO                              │  card do projeto (pills, título, métricas)              │
-│ ▣ Arquitetura E2E (ativo escuro)       │  card do mapa E2E (níveis, camadas de leitura,          │
-│   Documentação                         │   canvas + inspetor)                                    │
-│ MACRO CAMADAS ▸                        │  diagrama legado (recolhido)                            │
+│ NAVEGAÇÃO                              │  card do mapa E2E em destaque (níveis, camadas de       │
+│ ▣ Arquitetura E2E (ativo escuro)       │   leitura, canvas em toda a largura)                    │
+│   Documentação                         │  card do projeto (pills, título, métricas)              │
+│ MACRO CAMADAS ▾ camada › bloco › comp. │  diagrama legado (recolhido)                            │
 │ CASOS DE USO ▸                         │  cards de diretrizes                                    │
 │ CLASSIFICAÇÕES (TAGS) ▸                │                                                         │
 ├────────────────────────────────────────┴─────────────────────────────────────────────────────────┤
@@ -141,7 +141,7 @@ Breakpoints do Tailwind: `sm` 640 · `md` 768 · `lg` 1024 · `xl` 1280.
 | Cabeçalho | duas linhas: ícones na primeira, busca em largura total na segunda; só ícones nos botões | uma linha, rótulos curtos | completo, com nome/perfil do usuário | completo |
 | Navegação lateral | gaveta sobreposta, **começa fechada**, fecha ao escolher item | gaveta (abaixo de 768) / fixa (a partir de 768) | fixa 256 px | fixa |
 | Card do projeto | métricas abaixo do título, em coluna | métricas abaixo, em linha | título à esquerda, métricas à direita | idem |
-| Mapa E2E | canvas 62vh (mín. 420 px); inspetor abaixo; controles de zoom 44 px no canto inferior direito; níveis e camadas de leitura roláveis na horizontal | idem com controles no topo | idem | canvas e inspetor lado a lado (inspetor 360 px), altura da janela |
+| Mapa E2E | canvas 68vh (mín. 420 px), largura total; controles de zoom 44 px no canto inferior direito; níveis e camadas de leitura roláveis na horizontal; lista em Macro camadas dentro da gaveta | idem com controles no topo | canvas em toda a largura, altura da janela menos 280 px (mín. 480 px) | idem |
 | Grades de cards | 1 coluna | 2 colunas | 3 colunas | 3–4 colunas |
 | Tabelas (matriz de tags, usuários) | rolagem horizontal no próprio contêiner | idem | completas | completas |
 | Modais | quase tela cheia (margem 12 px), rolagem interna | centralizados | centralizados | centralizados |

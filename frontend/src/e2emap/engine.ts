@@ -205,18 +205,28 @@ function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   return `<g class="ov">${textLines(ov.lines, b.x + b.w / 2, cy, ov.fs, "ot")}${pill}</g>`;
 }
 
+/** Dica nativa (<title>) ao passar o mouse: nome, descrição e situação no cadastro. */
+function tip(n: MapNode) {
+  const lines = [n.name];
+  if (n.desc) lines.push(n.desc);
+  if (n.kind === "capability") lines.push(n.systems.length ? `${n.systems.length} sistema(s): ${n.systems.map((s) => s.name).join(", ")}`
+    : n.missingPortal.length ? `Categoria "${n.missingPortal.join(", ")}" não existe no cadastro` : "Lacuna: nenhum sistema cadastrado");
+  else if (n.kind !== "actor" && n.stats) lines.push(`${n.stats.caps} componentes · ${n.stats.sys} sistemas · ${n.stats.gaps} lacunas`);
+  return `<title>${esc(lines.join("\n"))}</title>`;
+}
+
 function drawNode(n: MapNode) {
   const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? 3 : n.kind === "block" ? 4 : 8;
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
     const top = n.parent!.kind === "root" && !!n.children && !n.children.some((c) => c.at);
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${base}<text class="zt" x="${b.x + 10}" y="${b.y + 13}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name.toUpperCase(), `${n.children!.length} domínios`) : ""}</g>`;
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 13}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name.toUpperCase(), `${n.children!.length} domínios`) : ""}</g>`;
   }
   if (n.kind === "layer") {
     const t = fit(n.name.toUpperCase(), b.w - 40, 9.5, 0.66);
-    return `<g class="n layer" data-id="${esc(n.id)}">${base}<text class="lt" x="${b.x + 9}" y="${b.y + 16}" font-size="9.5">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6)}${overviewBlock(n, n.name.toUpperCase(), `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
+    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 16}" font-size="9.5">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6)}${overviewBlock(n, n.name.toUpperCase(), `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
   }
-  if (n.kind === "block") return `<g class="n block" data-id="${esc(n.id)}">${base}<text class="bt" x="${b.x + 5}" y="${b.y + 10}" font-size="6">${esc(fit(n.name.toUpperCase(), b.w - 10, 6, 0.7))}</text></g>`;
+  if (n.kind === "block") return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 10}" font-size="6">${esc(fit(n.name.toUpperCase(), b.w - 10, 6, 0.7))}</text></g>`;
   const up = n.name.toUpperCase();
   let lbl: string, tl: string;
   if (n.vertical) {
@@ -234,7 +244,7 @@ function drawNode(n: MapNode) {
     return `<g class="chip" data-sys="${esc(c.s.name)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(1.8, c.h / 3)}"/><rect x="${c.x + 0.8}" y="${c.y + 0.8}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + 0.8 + sq / 2}" y="${c.y + c.h / 2 + f * 0.34}" font-size="${f * 0.9}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text x="${c.x + c.h + 1.2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
   }).join("")}</g>` : "";
   const cls = `n cap${n.kind === "actor" ? " actor" : ""}${n.vertical ? " vert" : ""}${n.spine ? " spine" : ""}`;
-  return `<g class="${cls}" data-id="${esc(n.id)}">${base}${lbl}${tl}${chips}${n.spine ? overviewBlock(n, up, "", true) : ""}</g>`;
+  return `<g class="${cls}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${n.spine ? overviewBlock(n, up, "", true) : ""}</g>`;
 }
 
 function side(b: Box, p: number[]) {

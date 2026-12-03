@@ -34,7 +34,7 @@ docker compose exec app python -m app.cli import-code /tmp/arquitetura-exemplo.a
 ## O que tem
 
 - **Mapa E2E** gerado de `architecture/e2e.arch.yaml`: camadas → componentes → sistemas, zoom,
-  foco, trilha, inspetor, link direto por caixa, camadas de leitura (cobertura, obsolescência,
+  foco, trilha, lista em Macro camadas, link direto por caixa, camadas de leitura (cobertura, obsolescência,
   domínio), editor YAML com versões.
 - **Arquitetura como código**: exportar/importar o pacote `acd/v1`; CSV completo das camadas e do mapa.
 - Visões por camada (lista, cards, matriz de tags, heatmap, flow map, C4), casos de uso, tags,

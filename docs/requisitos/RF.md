@@ -28,16 +28,17 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-023 | Seletor de nível independente do zoom: **Auto**, **0 Camadas**, **1 Componentes**, **2 Sistemas**. | M | implementado | pedido | manual |
 | RF-024 | Clicar numa caixa leva a câmera até ela, destaca suas relações e esmaece o resto (modo foco). | M | implementado | pedido | manual |
 | RF-025 | Trilha de navegação (E2E › camada › bloco › componente) com retorno a qualquer nível; Esc e "↑ Nível" sobem um nível. | M | implementado | v1 | manual |
-| RF-026 | Inspetor mostra tipo, descrição, contagens (componentes, sistemas, lacunas), filhos, sistemas com tags, relações com protocolo e o trecho YAML da caixa. | M | implementado | v1 | manual |
+| RF-026 | O mapa ocupa toda a largura da página inicial (sem painel lateral). A lista navegável fica em **Macro camadas**, na barra lateral: macro camada → blocos → componentes, com cobertura (cobertos/total) e número de sistemas; clicar leva o mapa até o elemento e a seleção no mapa abre o caminho na lista. | M | implementado | v1.1 | manual |
 | RF-027 | Cada caixa tem link direto pela URL (`#id`) que abre o mapa já focado nela. | S | implementado | v1 | manual |
 | RF-028 | Componentes ligam-se aos sistemas do cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acentos e espaços). | M | implementado | v1 | `test_csv_exports` |
-| RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado no inspetor. | S | implementado | v1 | manual |
+| RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado na validação do modelo (Editar → Mapa E2E) e aparece como lacuna (rosa) no mapa e na lista. | S | implementado | v1.1 | manual |
 | RF-030 | Camadas de leitura sobre o mesmo desenho: Estrutura, Cobertura (densidade de sistemas e lacunas), Obsolescência (tag OBSOLETO) e Domínio (qualquer tag). | M | implementado | v1 | manual |
-| RF-031 | Editor do modelo no portal com pré-visualização local e validação antes de salvar. | M | implementado | v1 | `test_architecture_model_versions` |
+| RF-031 | Editor do modelo no portal (Editar → Mapa E2E) com validação contra o cadastro antes de salvar. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-032 | Cada gravação do modelo cria uma versão com autor, data e comentário; histórico consultável. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-033 | Gravação do modelo detecta edição concorrente (versão base diferente → conflito). | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-034 | Leitura pode pré-visualizar mudanças no modelo, mas não salvar. | M | implementado | v1 | `test_viewer_cannot_write` |
 | RF-035 | Casos de uso desenhados como caminhos sobre o mapa. | C | planejado | v1 | — |
+| RF-036 | A página inicial abre no mapa E2E em modo **Auto**, como primeiro elemento da página; as informações do projeto ficam abaixo dele. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | v1.1 | manual |
 
 ## Arquitetura como código e CSV — FT-06
 
