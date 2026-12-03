@@ -1,0 +1,83 @@
+# Exemplo de arquitetura montada só com código (apiVersion acd/v1).
+# Importe pelo portal (menu Código > Importar código) ou:
+#   python -m app.cli import-code ../examples/arquitetura-exemplo.acd.yaml
+# Atenção: a importação substitui o cadastro e cria uma nova versão do mapa E2E.
+apiVersion: acd/v1
+kind: ArchitectureBundle
+project:
+  name: Loja Digital
+  description: Exemplo genérico de três camadas para mostrar o formato.
+  version: 0.1.0
+  status: Em avaliação
+
+tags:
+  - { name: Core }
+  - { name: Legado }
+  - { name: OBSOLETO }
+
+layers:                                # nível 0: macro camadas
+  - id: g_canais
+    title: CANAIS
+    description: Pontos de contato com o cliente.
+    components:                        # nível 1: componentes
+      - id: c_web
+        title: WEB
+        systems:                       # nível 2: sistemas
+          - { name: Portal Web, tags: [Core], website: https://example.com }
+      - id: c_mobile
+        title: MOBILE
+        systems:
+          - { name: App iOS, tags: [Core] }
+          - { name: App Android antigo, tags: [Legado, OBSOLETO] }
+  - id: g_servicos
+    title: SERVIÇOS
+    components:
+      - id: c_pedidos
+        title: PEDIDOS
+        systems: [Order Service]       # forma curta: só o nome
+      - id: c_pagamentos
+        title: PAGAMENTOS
+  - id: g_dados
+    title: DADOS
+    components:
+      - id: c_banco
+        title: BANCO TRANSACIONAL
+        systems:
+          - { name: PostgreSQL, tags: [Core] }
+
+useCases:
+  - title: Compra pelo app
+    description: Cliente faz um pedido no app e paga com cartão.
+    mermaid: |
+      graph LR
+        App --> Pedidos --> Pagamentos
+
+e2e:                                   # o mapa navegável (mesmo formato de architecture/e2e.arch.yaml)
+  title: Loja Digital
+  canvas: { width: 900, height: 560 }
+  elements:
+    - id: canais
+      kind: layer
+      name: Canais
+      at: [20, 20, 860, 130]
+      grid: { cols: 2 }
+      children:
+        - { id: web, name: Web, portal: WEB }
+        - { id: mobile, name: Mobile, portal: MOBILE }
+    - id: servicos
+      kind: layer
+      name: Serviços
+      at: [20, 190, 860, 150]
+      grid: { cols: 2 }
+      children:
+        - { id: pedidos, name: Pedidos, portal: PEDIDOS }
+        - { id: pagamentos, name: Pagamentos, portal: PAGAMENTOS }
+    - id: dados
+      kind: layer
+      name: Dados
+      at: [20, 380, 860, 150]
+      children:
+        - { id: banco, name: Banco transacional, portal: BANCO TRANSACIONAL }
+  relations:
+    - { from: canais, to: servicos, label: REST/JSON }
+    - { from: servicos, to: dados, label: SQL }

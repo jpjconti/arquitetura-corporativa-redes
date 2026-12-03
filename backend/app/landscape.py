@@ -1,0 +1,244 @@
+"""Conversão entre o JSON `LandscapeData` do frontend e as tabelas relacionais.
+
+`assemble()` monta o JSON a partir do banco; `sync()` grava um JSON completo numa única
+transação, criando, atualizando e removendo linhas para refletir exatamente o que chegou.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from .models import Asset, Category, Group, ProjectSettings, Tag, Tool, ToolTag, UseCase
+
+# Chaves de configuração que nunca devem ser persistidas (herança do deploy antigo).
+FORBIDDEN_SETTINGS_KEYS = {"accessPassword", "updatedAt"}
+
+
+class ConflictError(Exception):
+    def __init__(self, current: int):
+        super().__init__(f"O cadastro foi alterado por outra pessoa (revisão atual {current}).")
+        self.current = current
+
+
+def _clean(d: dict) -> dict:
+    """Remove chaves com valor None para o JSON ficar igual ao que o frontend produz."""
+    return {k: v for k, v in d.items() if v is not None}
+
+
+def get_settings_row(db: Session) -> ProjectSettings:
+    row = db.get(ProjectSettings, 1)
+    if row is None:
+        row = ProjectSettings(id=1, data={"projectName": "Arquitetura Cross Domain"}, revision=0)
+        db.add(row)
+        db.flush()
+    return row
+
+
+def assemble(db: Session) -> dict[str, Any]:
+    settings = get_settings_row(db)
+    tags = db.scalars(select(Tag).order_by(Tag.position, Tag.id)).all()
+    groups = db.scalars(select(Group).order_by(Group.position, Group.id)).all()
+    cats = db.scalars(select(Category).order_by(Category.position, Category.id)).all()
+    tools = db.scalars(select(Tool).order_by(Tool.position, Tool.id)).all()
+    use_cases = db.scalars(select(UseCase).order_by(UseCase.position, UseCase.id)).all()
+    links = db.scalars(select(ToolTag).order_by(ToolTag.tool_id, ToolTag.position)).all()
+
+    tag_ids_by_tool: dict[str, list[str]] = {}
+    for link in links:
+        tag_ids_by_tool.setdefault(link.tool_id, []).append(link.tag_id)
+
+    return {
+        "settings": dict(settings.data or {}),
+        "groups": [
+            _clean({
+                "id": g.id, "title": g.title, "description": g.description, "size": g.size,
+                "mermaidCode": g.mermaid_code, "imageUrl": g.image_ref,
+            })
+            for g in groups
+        ],
+        "categories": [
+            _clean({"id": c.id, "title": c.title, "description": c.description, "groupId": c.group_id, "size": c.size})
+            for c in cats
+        ],
+        "tools": [
+            _clean({
+                "id": t.id, "name": t.name, "description": t.description or "", "website": t.website,
+                "logoUrl": t.logo_url, "isCustomLogo": t.is_custom_logo, "stars": t.stars,
+                "categoryId": t.category_id, "tagIds": tag_ids_by_tool.get(t.id, []),
+            })
+            for t in tools
+        ],
+        "tags": [_clean({"id": t.id, "name": t.name, "color": t.color}) for t in tags],
+        "useCases": [
+            _clean({
+                "id": u.id, "title": u.title, "description": u.description,
+                "mermaidCode": u.mermaid_code, "imageUrl": u.image_ref,
+            })
+            for u in use_cases
+        ],
+        "revision": settings.revision,
+    }
+
+
+def put_asset(db: Session, asset_id: str, content: str) -> None:
+    row = db.get(Asset, asset_id)
+    size = len(content.encode())
+    if row is None:
+        db.add(Asset(id=asset_id, content=content, size_bytes=size))
+    elif row.content != content:
+        row.content = content
+        row.size_bytes = size
+
+
+def _offload(db: Session, value: Any, asset_id: str) -> Any:
+    """Conteúdo inline (data URL) vai para a tabela `assets` e vira `ref:<id>`."""
+    if isinstance(value, str) and value.startswith("data:"):
+        put_asset(db, asset_id, value)
+        return f"ref:{asset_id}"
+    return value
+
+
+def _str(v: Any, default: str = "") -> str:
+    return default if v is None else str(v)
+
+
+def _int(v: Any) -> int | None:
+    try:
+        return None if v is None or v == "" else int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None) -> dict[str, Any]:
+    """Grava o landscape completo. Retorna um resumo com contagens e itens descartados."""
+    settings_row = get_settings_row(db)
+    if base_revision is not None and base_revision != settings_row.revision:
+        raise ConflictError(settings_row.revision)
+
+    report: dict[str, Any] = {"dropped": {"categories": [], "tools": [], "tagLinks": 0}}
+
+    # Configurações (sem chaves proibidas; imagem e JSON C4 vão para assets)
+    settings = {k: v for k, v in dict(payload.get("settings") or {}).items() if k not in FORBIDDEN_SETTINGS_KEYS}
+    settings["e2eImageUrl"] = _offload(db, settings.get("e2eImageUrl"), "e2e_main")
+    c4 = settings.get("e2eDiagramJson")
+    if isinstance(c4, str) and c4 and not c4.startswith("ref:"):
+        put_asset(db, "e2e_c4_json", c4)
+        settings["e2eDiagramJson"] = "ref:e2e_c4_json"
+    settings_row.data = _clean(settings)
+
+    # Tags
+    tag_rows = {t.id: t for t in db.scalars(select(Tag)).all()}
+    seen_tags: set[str] = set()
+    for pos, t in enumerate(payload.get("tags") or []):
+        tid = _str(t.get("id"))
+        if not tid or tid in seen_tags:
+            continue
+        seen_tags.add(tid)
+        row = tag_rows.get(tid) or Tag(id=tid)
+        row.name, row.color, row.position = _str(t.get("name")), t.get("color"), pos
+        db.add(row)
+
+    db.flush()
+
+    # Grupos
+    group_rows = {g.id: g for g in db.scalars(select(Group)).all()}
+    seen_groups: set[str] = set()
+    for pos, g in enumerate(payload.get("groups") or []):
+        gid = _str(g.get("id"))
+        if not gid or gid in seen_groups:
+            continue
+        seen_groups.add(gid)
+        row = group_rows.get(gid) or Group(id=gid)
+        row.title, row.description, row.size = _str(g.get("title")), g.get("description"), _int(g.get("size"))
+        row.mermaid_code, row.position = g.get("mermaidCode"), pos
+        row.image_ref = _offload(db, g.get("imageUrl"), f"group_{gid}")
+        db.add(row)
+
+    db.flush()
+
+    # Categorias (descarta as que apontam para grupo inexistente)
+    cat_rows = {c.id: c for c in db.scalars(select(Category)).all()}
+    seen_cats: set[str] = set()
+    for pos, c in enumerate(payload.get("categories") or []):
+        cid = _str(c.get("id"))
+        if not cid or cid in seen_cats:
+            continue
+        if _str(c.get("groupId")) not in seen_groups:
+            report["dropped"]["categories"].append(cid)
+            continue
+        seen_cats.add(cid)
+        row = cat_rows.get(cid) or Category(id=cid)
+        row.group_id, row.title = _str(c.get("groupId")), _str(c.get("title"))
+        row.description, row.size, row.position = c.get("description"), _int(c.get("size")), pos
+        db.add(row)
+
+    db.flush()
+
+    # Sistemas
+    tool_rows = {t.id: t for t in db.scalars(select(Tool)).all()}
+    seen_tools: set[str] = set()
+    links: list[ToolTag] = []
+    for pos, t in enumerate(payload.get("tools") or []):
+        tid = _str(t.get("id"))
+        if not tid or tid in seen_tools:
+            continue
+        if _str(t.get("categoryId")) not in seen_cats:
+            report["dropped"]["tools"].append(tid)
+            continue
+        seen_tools.add(tid)
+        row = tool_rows.get(tid) or Tool(id=tid)
+        row.category_id, row.name = _str(t.get("categoryId")), _str(t.get("name"))
+        row.description, row.website = _str(t.get("description")), t.get("website")
+        row.logo_url, row.is_custom_logo, row.stars = t.get("logoUrl"), t.get("isCustomLogo"), _int(t.get("stars"))
+        row.position = pos
+        db.add(row)
+        seen_link: set[str] = set()
+        for lpos, tag_id in enumerate(t.get("tagIds") or []):
+            tag_id = _str(tag_id)
+            if tag_id in seen_tags and tag_id not in seen_link:
+                seen_link.add(tag_id)
+                links.append(ToolTag(tool_id=tid, tag_id=tag_id, position=lpos))
+            else:
+                report["dropped"]["tagLinks"] += 1
+
+    db.flush()
+
+    # Casos de uso
+    uc_rows = {u.id: u for u in db.scalars(select(UseCase)).all()}
+    seen_ucs: set[str] = set()
+    for pos, u in enumerate(payload.get("useCases") or []):
+        uid = _str(u.get("id"))
+        if not uid or uid in seen_ucs:
+            continue
+        seen_ucs.add(uid)
+        row = uc_rows.get(uid) or UseCase(id=uid)
+        row.title, row.description, row.mermaid_code = _str(u.get("title")), u.get("description"), u.get("mermaidCode")
+        row.image_ref, row.position = _offload(db, u.get("imageUrl"), f"usecase_{uid}"), pos
+        db.add(row)
+
+    db.flush()
+
+    # Remoções: filhos primeiro
+    db.execute(delete(ToolTag))
+    if seen_tools:
+        db.execute(delete(Tool).where(Tool.id.not_in(seen_tools)))
+    else:
+        db.execute(delete(Tool))
+    for model, seen in ((Category, seen_cats), (Group, seen_groups), (Tag, seen_tags), (UseCase, seen_ucs)):
+        db.execute(delete(model).where(model.id.not_in(seen)) if seen else delete(model))
+    db.flush()
+    db.add_all(links)
+
+    settings_row.revision += 1
+    db.flush()
+    report.update(
+        revision=settings_row.revision,
+        counts={
+            "groups": len(seen_groups), "categories": len(seen_cats), "tools": len(seen_tools),
+            "tags": len(seen_tags), "useCases": len(seen_ucs), "tagLinks": len(links),
+        },
+    )
+    return report

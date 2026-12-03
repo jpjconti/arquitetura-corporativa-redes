@@ -1,0 +1,9 @@
+# Registros de decisão (ADR)
+
+| Id | Decisão | Status |
+|----|---------|--------|
+| [ADR-001](./ADR-001-monolito-fastapi-postgres.md) | Monolito FastAPI + Postgres num container, substituindo Firebase | aceita |
+| [ADR-002](./ADR-002-modelo-yaml-proprio.md) | Modelo E2E em YAML próprio com layout em grid | aceita |
+| [ADR-003](./ADR-003-sessao-cookie.md) | Sessão por cookie HttpOnly com tokens no banco | aceita |
+
+Novo ADR: copie um existente, use o próximo número, status `proposta` até ser aprovado.

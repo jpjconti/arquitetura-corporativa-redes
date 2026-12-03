@@ -1,0 +1,70 @@
+/* Mapa E2E — linguagem visual do C4 Model do portal:
+   recolhido = bloco sólido (índigo → sky → branco); expandido = fundo tingido + borda tracejada. */
+.e2e-canvas { background: #fff radial-gradient(#e2e8f0 1px, transparent 1.2px) 0 0 / 18px 18px; touch-action: none; }
+.e2e-svg { cursor: grab; user-select: none; }
+.e2e-svg.drag { cursor: grabbing; }
+.e2e-svg text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.e2e-svg .n rect.b { vector-effect: non-scaling-stroke; transition: fill .25s, stroke .25s, fill-opacity .25s; }
+.e2e-svg .zone > rect.b { fill: none; stroke: #cbd5e1; stroke-width: 1.5; stroke-dasharray: 8 6; }
+.e2e-svg .zt { fill: #94a3b8; font-weight: 900; letter-spacing: .1em; }
+.e2e-svg .zone.top > rect.b { fill: #fff; stroke: #e2e8f0; stroke-dasharray: none; }
+.e2e-svg .layer > rect.b { fill: #4f46e5; fill-opacity: .05; stroke: #4f46e5; stroke-opacity: .38; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.e2e-svg .lt { fill: #1e293b; font-weight: 900; letter-spacing: -.01em; }
+.e2e-svg .lb rect { fill: #4f46e5; } .e2e-svg .lb text { fill: #fff; font-weight: 900; }
+.e2e-svg .block > rect.b { fill: #fff; fill-opacity: .7; stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 4 3; }
+.e2e-svg .bt { fill: #64748b; font-weight: 900; letter-spacing: .06em; }
+.e2e-svg .cap > rect.b { fill: #0284c7; stroke: #0369a1; stroke-width: 1; }
+.e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: #fff; font-weight: 800; }
+.e2e-svg .cap .tl { fill: #0c4a6e; font-weight: 900; letter-spacing: .04em; }
+.e2e-svg .cap.actor > rect.b { fill: #334155; stroke: #1e293b; }
+.e2e-svg .cap.open > rect.b { fill: #0284c7; fill-opacity: .07; stroke: #0284c7; stroke-opacity: .45; stroke-dasharray: 4 2.5; }
+.e2e-svg .cap.open.vert .lbl, .e2e-svg .cap.open.vert .lbl tspan { fill: #0c4a6e; }
+.e2e-svg .cap.k1 > rect.b { fill: #c7d2fe; stroke: #a5b4fc; } .e2e-svg .cap.k1 .lbl, .e2e-svg .cap.k1 .lbl tspan { fill: #312e81; }
+.e2e-svg .cap.k2 > rect.b { fill: #818cf8; stroke: #6366f1; }
+.e2e-svg .cap.k3 > rect.b { fill: #6366f1; stroke: #4f46e5; }
+.e2e-svg .cap.k4 > rect.b { fill: #4f46e5; stroke: #4338ca; }
+.e2e-svg .cap.gap > rect.b { fill: #fff; stroke: #f43f5e; stroke-dasharray: 3 2; }
+.e2e-svg .cap.gap .lbl, .e2e-svg .cap.gap .lbl tspan { fill: #e11d48; }
+.e2e-svg .cap.o0 > rect.b { fill: #10b981; stroke: #059669; }
+.e2e-svg .cap.o1 > rect.b { fill: #f59e0b; stroke: #d97706; }
+.e2e-svg .cap.o2 > rect.b { fill: #f43f5e; stroke: #e11d48; }
+.e2e-svg .cap.on > rect.b, .e2e-svg .cap.dn > rect.b { fill: #f1f5f9; stroke: #e2e8f0; }
+.e2e-svg .cap.on .lbl, .e2e-svg .cap.on .lbl tspan, .e2e-svg .cap.dn .lbl, .e2e-svg .cap.dn .lbl tspan { fill: #94a3b8; }
+.e2e-svg .cap.dy > rect.b { fill: #1e293b; stroke: #0f172a; }
+.e2e-svg .cap.open.k1 > rect.b, .e2e-svg .cap.open.k2 > rect.b, .e2e-svg .cap.open.k3 > rect.b, .e2e-svg .cap.open.k4 > rect.b,
+.e2e-svg .cap.open.o0 > rect.b, .e2e-svg .cap.open.o1 > rect.b, .e2e-svg .cap.open.o2 > rect.b, .e2e-svg .cap.open.dy > rect.b { fill-opacity: .12; }
+.e2e-svg .n { cursor: pointer; }
+.e2e-svg .layer:hover > rect.b { stroke-opacity: .8; }
+.e2e-svg .cap:not(.open):hover > rect.b { filter: brightness(1.08); }
+.e2e-svg .n.sel > rect.b { stroke: #0f172a !important; stroke-opacity: 1 !important; stroke-width: 2.5 !important; stroke-dasharray: none !important; }
+.e2e-svg .ov { display: none; }
+.e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: #fff; font-weight: 900; letter-spacing: -.01em; }
+.e2e-svg .ov .os rect { fill: #fff; fill-opacity: .18; } .e2e-svg .ov .os text { fill: #e0e7ff; font-weight: 800; letter-spacing: .06em; }
+.e2e-svg[data-lod=overview] .ov { display: inline; }
+.e2e-svg[data-lod=overview] .layer > rect.b { fill-opacity: 1; stroke-opacity: 1; stroke: #4338ca; stroke-dasharray: none; }
+.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: #4338ca; }
+.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #1e293b; stroke: #0f172a; }
+.e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
+.e2e-svg[data-lod=overview] .bt, .e2e-svg[data-lod=overview] .rl { display: none; }
+.e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
+.e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #6366f1; stroke: #4f46e5; }
+.e2e-svg .cap .chips, .e2e-svg .cap .tl { display: none; }
+.e2e-svg .cap.open .chips, .e2e-svg .cap.open .tl { display: inline; }
+.e2e-svg .cap.open:not(.vert) .lbl { display: none; }
+.e2e-svg .chip > rect.cb { fill: #fff; stroke: #e2e8f0; stroke-width: .4; }
+.e2e-svg .chip text { fill: #1e293b; font-weight: 800; }
+.e2e-svg .chip .avt { fill: #fff; font-weight: 900; }
+.e2e-svg .chip.obs > rect.cb { fill: #fff1f2; stroke: #fda4af; }
+.e2e-svg .chip.obs text:not(.avt) { fill: #be123c; }
+.e2e-svg .chip.dim { opacity: .2; }
+.e2e-svg .chip.hl > rect.cb { fill: #4f46e5; stroke: #4338ca; }
+.e2e-svg .chip.hl text:not(.avt) { fill: #fff; }
+.e2e-svg .r path { fill: none; stroke: #818cf8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.e2e-svg .rl rect { fill: #fff; stroke: #c7d2fe; stroke-width: .6; }
+.e2e-svg .rl text { fill: #4338ca; font-weight: 800; letter-spacing: .02em; }
+.e2e-svg.focusing .n:not(.rel):not(.sel) { opacity: .22; }
+.e2e-svg.focusing .r:not(.rel) { opacity: .1; }
+.e2e-svg .r.rel path { stroke: #4338ca; stroke-width: 2.5; }
+.e2e-svg .r.rel .rl rect { fill: #4f46e5; stroke: #4338ca; } .e2e-svg .r.rel .rl text { fill: #fff; }
+@media (prefers-reduced-motion: reduce) { .e2e-svg .n rect.b { transition: none; } }
