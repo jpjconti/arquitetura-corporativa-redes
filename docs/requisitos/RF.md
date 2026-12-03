@@ -53,6 +53,7 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-046 | As 10 primeiras colunas do CSV seguem o formato aceito por "Importar CSV" do editor. | M | implementado | v1 | `test_csv_exports` |
 | RF-047 | Exportar CSV do mapa E2E (todas as caixas com caminho, tipo, posição e chaves, mais as relações). | S | implementado | v1 | `test_csv_exports` |
 | RF-048 | Importação e exportação também pela linha de comando (`import-code`, `export-code`, `export-csv`). | S | implementado | v1 | `test_example_bundle_imports` |
+| RF-049 | Carga completa pela planilha CSV do portal (10 colunas): substitui o cadastro, restaura acentos quebrados, descarta sistemas repetidos na mesma categoria, mantém os dados do projeto e mostra relatório (inclusive cobertura do mapa E2E) antes de confirmar. | M | implementado | v1.1 | `test_csvload.py` |
 
 ## Cadastro e visões por camada — FT-07 a FT-14
 

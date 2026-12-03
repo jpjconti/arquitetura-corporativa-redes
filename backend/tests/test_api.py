@@ -123,7 +123,8 @@ layers:
   - title: Camada Vazia
 """
     prev = editor.post("/api/import/code/preview", content=text, headers={"content-type": "text/plain"}).json()
-    assert prev == {"layers": 2, "components": 1, "systems": 2, "tags": 2, "useCases": 0, "e2e": False}
+    assert {k: v for k, v in prev.items() if k != "report"} == {"layers": 2, "components": 1, "systems": 2, "tags": 2, "useCases": 0, "e2e": False}
+    assert prev["report"]["format"] == "yaml"
     assert editor.post("/api/import/code", content=text, headers={"content-type": "text/plain"}).status_code == 200
     data = editor.get("/api/landscape").json()
     assert [g["id"] for g in data["groups"]] == ["g_camada-de-dados", "g_camada-vazia"]

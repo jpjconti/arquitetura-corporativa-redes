@@ -8,11 +8,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { Code2, FileCode2, FileSpreadsheet, Loader2, Map, Upload, X } from "lucide-react";
 import { downloadFrom } from "../services/http";
 import { ImportPreview, importCode, previewCodeImport } from "../services/api";
+
 import { cn } from "../lib/utils";
 
 /**
  * Arquitetura como código: exporta a arquitetura inteira (YAML acd/v1) e o CSV de todas as camadas;
- * importa um YAML para montar qualquer arquitetura (substitui o cadastro atual).
+ * importa um YAML (acd/v1) ou a planilha CSV do portal para montar qualquer arquitetura (substitui o cadastro).
  */
 export const CodeTransferMenu: React.FC<{ canImport: boolean; compact?: boolean }> = ({ canImport, compact }) => {
   const [open, setOpen] = React.useState(false);
@@ -96,8 +97,8 @@ export const CodeTransferMenu: React.FC<{ canImport: boolean; compact?: boolean 
                 <p className="px-3 pt-3 pb-1 text-[9px] font-black text-slate-400 uppercase tracking-widest border-t border-slate-100 mt-1">Importar</p>
                 <label className={cn(item, "cursor-pointer")}>
                   <Upload size={16} className="text-amber-600 mt-0.5 shrink-0" />
-                  <span><b className="block text-xs font-extrabold text-slate-800">Importar código (.yaml)</b><span className="text-[11px] text-slate-500">Monta a arquitetura a partir do arquivo. Substitui o cadastro atual.</span></span>
-                  <input type="file" accept=".yaml,.yml" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.currentTarget.value = ""; }} />
+                  <span><b className="block text-xs font-extrabold text-slate-800">Importar código ou planilha</b><span className="text-[11px] text-slate-500">.yaml (acd/v1) ou .csv do portal (carga completa). Mostra uma prévia e substitui o cadastro atual.</span></span>
+                  <input type="file" accept=".yaml,.yml,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.currentTarget.value = ""; }} />
                 </label>
               </>
             )}
@@ -108,10 +109,10 @@ export const CodeTransferMenu: React.FC<{ canImport: boolean; compact?: boolean 
 
       {importing && (
         <div className="fixed inset-0 z-[80] bg-slate-900/40 backdrop-blur-sm grid place-items-center p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-6">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-3xl border border-slate-200 shadow-xl p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Importar arquitetura como código</p>
+                <p className="text-[9px] font-black text-indigo-600 uppercase tracking-widest">{importing.preview?.report?.format === "csv" ? "Carga completa pela planilha" : "Importar arquitetura como código"}</p>
                 <h3 className="mt-1 text-base font-black text-slate-800 break-all">{importing.name}</h3>
               </div>
               <button onClick={() => setImporting(null)} className="p-1.5 rounded-full bg-slate-100 text-slate-400 hover:text-slate-600" aria-label="Fechar"><X size={14} /></button>
@@ -133,6 +134,7 @@ export const CodeTransferMenu: React.FC<{ canImport: boolean; compact?: boolean 
                     </div>
                   ))}
                 </div>
+                <ImportReportView preview={importing.preview} />
                 <p className="mt-4 text-xs text-slate-600 leading-relaxed">
                   O cadastro atual será <b>substituído</b> por este conteúdo{importing.preview.e2e ? ", e o mapa E2E ganhará uma nova versão" : ""}. Exporte o código atual antes, se quiser guardar uma cópia.
                 </p>
@@ -149,5 +151,36 @@ export const CodeTransferMenu: React.FC<{ canImport: boolean; compact?: boolean 
         </div>
       )}
     </div>
+  );
+};
+
+/** Relatório da conversão (planilha) e da cobertura do mapa E2E, mostrado antes de confirmar. */
+const ImportReportView: React.FC<{ preview: ImportPreview }> = ({ preview }) => {
+  const r = preview.report;
+  if (!r) return null;
+  const fixed = Object.entries(r.accentsFixed || {});
+  const items: { tone: "ok" | "warn"; title: string; body?: React.ReactNode }[] = [];
+  if (r.format === "csv") {
+    items.push({ tone: "ok", title: `Planilha lida: ${r.rows} linhas. Os dados do projeto (nome, versão) ficam como estão.` });
+    if (fixed.length) items.push({ tone: "ok", title: `${fixed.length} palavras com acento quebrado (�) restauradas`,
+      body: fixed.slice(0, 40).map(([, b]) => b).join(", ") + (fixed.length > 40 ? "…" : "") });
+    if (r.accentsUnresolved?.length) items.push({ tone: "warn", title: "Palavras que continuam com �", body: r.accentsUnresolved.join(", ") });
+    if (r.duplicates?.length) items.push({ tone: "warn", title: `${r.duplicates.length} sistema(s) repetido(s) na mesma categoria: fica a primeira linha`,
+      body: <ul className="list-disc pl-4">{r.duplicates.map((d) => (
+        <li key={d.line}>linha {d.line}: <b>{d.system}</b> em {d.component}{d.droppedTags.length ? ` (tags ignoradas: ${d.droppedTags.join(", ")})` : ""}</li>))}</ul> });
+  }
+  if (r.e2eKeysWithoutCategory?.length) items.push({ tone: "warn", title: "Caixas do mapa sem categoria correspondente (ficarão vazias)", body: r.e2eKeysWithoutCategory.join(" · ") });
+  if (r.categoriesWithoutBox?.length) items.push({ tone: "warn", title: "Categorias que não aparecem no mapa E2E (continuam no cadastro)", body: r.categoriesWithoutBox.join(" · ") });
+  if (!items.length) return null;
+  return (
+    <ul className="mt-4 space-y-2">
+      {items.map((it, i) => (
+        <li key={i} className={cn("rounded-xl border px-3 py-2 text-[11px] leading-relaxed",
+          it.tone === "ok" ? "bg-slate-50 border-slate-200 text-slate-600" : "bg-amber-50 border-amber-200 text-amber-800")}>
+          <b className="font-extrabold">{it.title}</b>
+          {it.body && <div className="mt-1 max-h-28 overflow-y-auto font-medium">{it.body}</div>}
+        </li>
+      ))}
+    </ul>
   );
 };

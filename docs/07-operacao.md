@@ -127,7 +127,8 @@ Estrutura do cadastro: **grupo** (macro camada) → **categoria** (componente) �
 |----------|------------|--------|
 | Carga inicial a partir do portal antigo | `python -m app.cli import-firestore` com `DATABASE_URL` apontando para o banco (na Vercel: o valor de `DATABASE_URL_UNPOOLED`) | substitui o cadastro inteiro (inclui tags, casos de uso e imagens) |
 | Montar ou trocar tudo de uma vez, revisado como código | cabeçalho → **Código** → exportar `.acd.yaml`, editar, **Importar código** (mostra uma prévia antes de aplicar) | substitui o cadastro; se o arquivo tiver a seção `e2e`, salva também uma nova versão do mapa |
-| Carga em planilha | **Edit** → **Import CSV** (as 10 primeiras colunas do CSV exportado) | acrescenta grupos, categorias e sistemas |
+| Carga completa por planilha | cabeçalho → **Código** → **Importar código ou planilha** → escolher o `.csv` (formato do "Export CSV") | substitui o cadastro; acentos `�` restaurados, repetidos descartados, dados do projeto mantidos; relatório antes de confirmar |
+| Acréscimo por planilha | **Edit** → **Import CSV** | acrescenta grupos, categorias e sistemas ao que já existe |
 | Ajustes do dia a dia | **Edit** → adicionar grupo, categoria, sistema ou tag; clicar num item para editar | grava na hora; se outra pessoa salvou antes, o portal avisa (conflito) |
 | Mudar o desenho do mapa | **Edit** → **Mapa E2E · código do modelo** → Validar → Salvar versão | nova versão do mapa (com autor e histórico) |
 | Ligar um componente do mapa a uma categoria | no código do modelo, `portal: TÍTULO DA CATEGORIA` (ignora maiúsculas, acentos e espaços) | os sistemas da categoria passam a aparecer na caixa |

@@ -95,7 +95,16 @@ export const fetchArchitectureVersions = () => api<ModelVersion[]>("/api/archite
 export const saveArchitectureModel = (yaml: string, baseVersion: number | null, comment = "") =>
   api<ModelVersion>("/api/architecture/e2e", { method: "PUT", json: { yaml, baseVersion, comment } });
 
-export interface ImportPreview { layers: number; components: number; systems: number; tags: number; useCases: number; e2e: boolean }
+export interface ImportReport {
+  format: "yaml" | "csv";
+  rows?: number;
+  accentsFixed?: Record<string, string>;
+  accentsUnresolved?: string[];
+  duplicates?: { line: number; layer: string; component: string; system: string; droppedTags: string[] }[];
+  e2eKeysWithoutCategory?: string[];
+  categoriesWithoutBox?: string[];
+}
+export interface ImportPreview { layers: number; components: number; systems: number; tags: number; useCases: number; e2e: boolean; report?: ImportReport }
 export const previewCodeImport = (text: string) =>
   api<ImportPreview>("/api/import/code/preview", { method: "POST", body: text, headers: { "Content-Type": "text/plain" } });
 export const importCode = (text: string) =>

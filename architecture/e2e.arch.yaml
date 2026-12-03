@@ -129,11 +129,11 @@ elements:
               - { id: resource-design, name: Resource Design Tool, portal: RESOURCE DESIGN TOOL }
               - { id: resource-orchestration, name: Resource Orchestration, portal: RESOURCE ORCHESTRATION }
               - { id: resource-provisioning, name: Resource Provisioning, portal: RESOURCE PROVISIONING }
-              - { id: resource-adapters, name: Resource Adapters, portal: [GENERIC CONNECTOR (RESTCONF, NETCONF, CLI), LEGACY CONNECTOR (EMS)], rows: 2 }
+              - { id: resource-adapters, name: Resource Adapters, portal: ["GENERIC CONNECTOR (RESTCONF, NETCONF, CLI)", LEGACY CONNECTOR (EMS)], rows: 2 }
               - { id: network-catalog, name: Network Catalog, portal: NETWORK CATALOG }
               - { id: resource-activation, name: Resource Activation, portal: RESOURCE ACTIVATION }
               - { id: resource-bootstrap, name: Resource Bootstrap, portal: RESOURCE BOOTSTRAP }
-          - { id: nfv-orchestration, name: NFV Orchestration, portal: NFV ORCHESTRATION & ACTIVATION }
+          - { id: nfv-orchestration, name: NFV Orchestration, portal: [NFV ORCHESTRATION & ACTIVATION, NFV ORCHESTRATION] }
           - { id: continuous-delivery, name: Continuous Delivery (CD), portal: CONTINUOUS DELIVERY (CD) }
           - { id: np-agents-testing, name: Agents Testing }
           - { id: nssmf, name: Network Slicing NSSMFs, portal: NETWORK SLICING NSSMFs, rows: 2 }
@@ -296,7 +296,7 @@ elements:
             rows: 4
             children:
               - { id: svc-performance, name: Performance, portal: SERVICE PERFORMANCE }
-              - { id: svc-fault, name: Fault, portal: RESOURCE E SERVICE FAULT }
+              - { id: svc-fault, name: Fault, portal: [SERVICE FAULT, RESOURCE E SERVICE FAULT] }
               - { id: svc-quality, name: Quality, portal: SERVICE QUALITY }
               - { id: svc-usage, name: Usage, portal: SERVICE USAGE }
               - { id: svc-problem, name: Problem, portal: SERVICE PROBLEM }
