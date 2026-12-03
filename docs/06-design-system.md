@@ -79,9 +79,9 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 ┌──────────────────────────── cabeçalho 56 px (branco, borda inferior) ──────────────────────────┐
 │ ☰  [■] ARQUITETURA CROSS DOMAIN   [ busca ]   ● SERVIDOR ATIVO │ Código Usuários Nome RAG Edit ⚙ ⇥ │
 ├─────────────── barra lateral 256 px ───┬──────────── conteúdo (slate-50, rolagem) ───────────────┤
-│ NAVEGAÇÃO                              │  card do mapa E2E em destaque (níveis, camadas de       │
-│ ▣ Arquitetura E2E (ativo escuro)       │   leitura, canvas em toda a largura)                    │
-│   Documentação                         │  card do projeto (pills, título, métricas)              │
+│ NAVEGAÇÃO                              │  card do projeto (pills, título, métricas)              │
+│ ▣ Arquitetura E2E (ativo escuro)       │  card do mapa E2E (título + níveis numa linha,          │
+│   Documentação                         │   canvas em toda a largura, modo Auto)                  │
 │ MACRO CAMADAS ▾ camada › bloco › comp. │  diagrama legado (recolhido)                            │
 │ CASOS DE USO ▸                         │  cards de diretrizes                                    │
 │ CLASSIFICAÇÕES (TAGS) ▸                │                                                         │
@@ -115,22 +115,32 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 | **Alerta de erro** | `bg-rose-50 border-rose-100 text-rose-600 text-[11px] font-bold rounded-xl p-3`. |
 | **Editor de código** | `bg-slate-900 text-slate-200 font-mono rounded-xl`. |
 
-## 5. Mapa E2E (linguagem do C4 Model)
+## 5. Mapa E2E
 
-| Elemento | Recolhido | Aberto |
-|----------|-----------|--------|
-| Macro camada | bloco `#4f46e5` sólido, título branco 900 centralizado + pill "N componentes · M sistemas" | fundo índigo 5 %, borda índigo 38 % tracejada, título slate-800 à esquerda, badge com nº de componentes |
-| Bloco (SOM, ROM…) | — | borda `slate-400` tracejada, título 6 px caixa alta slate-500 |
-| Componente | bloco `#0284c7` sólido, rótulo branco | fundo sky 7 %, borda sky 45 % tracejada, título sky-900 no topo, chips de sistema |
-| Sistema | — | chip branco com borda slate-200, avatar colorido e nome em caixa alta |
-| Domínio externo | bloco `slate-700` | — |
-| Relação | linha `indigo-400` 1.5 px com seta; rótulo em pill branca com texto índigo | em foco: `indigo-700` 2.5 px, pill índigo sólida |
-| Selecionado | borda `slate-900` 2.5 px; demais elementos a 22 % de opacidade | |
+Paleta sóbria: fundos claros, bordas finas de 1 px e texto escuro. A cor forte (índigo `#4f46e5`)
+fica reservada para seleção, foco e relações destacadas, nunca para preencher blocos.
 
-Níveis: **0** só camadas sólidas · **1** camadas abertas com componentes · **2** componentes abertos com sistemas.
-Fundo do canvas: branco com grade de pontos `slate-200` a cada 18 px.
-Controles sobre o canvas: trilha (canto superior esquerdo), zoom (superior direito), indicador de nível
-(inferior esquerdo), legenda da camada de leitura (inferior direito).
+| Elemento | Nível 0 (visão geral) | Níveis 1 e 2 |
+|----------|-----------------------|--------------|
+| Macro camada | cartão `#f3f5ff`, borda `indigo-200`; título `#1e1b4b` 800 em caixa normal, centralizado; linha "N componentes · M sistemas" `slate-500` | fundo branco, borda `#dbe3ee`; título `slate-900` 800 à esquerda; badge `indigo-50` com nº de componentes |
+| Bloco (SOM, ROM…) | — | fundo `slate-50`, borda `slate-200`; título em caixa alta `slate-500` com espaçamento |
+| Componente | — | fundo `#eef4fb`, borda `#c9d8ea`, nome `#1e3a5f` 600 em caixa normal; hover `#e0e9f6` |
+| Componente no nível 2 | — | título no canto superior; abaixo, os sistemas; sem sistemas → borda tracejada e "Nenhum sistema cadastrado"; muitos sistemas para o zoom atual → "N sistemas · aproxime para ver" |
+| Sistema | — | etiqueta branca, borda `#dbe3ee`, avatar colorido e nome em caixa normal |
+| Domínio externo | cartão `slate-700` com título branco | caixas `slate-100` |
+| Barra vertical (Data Source & Consumers) | `#e8ecff`, texto `indigo-800` (um único texto girado) | idem |
+| Relação | linha `#a3b1c6` 1.2 px, seta da mesma cor; relações internas a uma camada ficam ocultas | rótulo em pill branca, texto `slate-600`; em foco: `indigo-600` 2 px, pill índigo sólida |
+| Selecionado | borda `indigo-600` 2 px; demais elementos a 25 % de opacidade | |
+
+**Escala tipográfica (unidades do canvas, 1600 × 1120):** visão geral 21 (mínimo 10, só onde a caixa
+não comporta) e subtítulo 11; título de camada 11; título de bloco 7; componentes até 10, com
+**um tamanho por grupo de irmãos** (o maior que cabe em 80 % das caixas do grupo); título de
+componente aberto e etiquetas de sistema 5,2; rótulos de relação 7. Nenhum texto é dimensionado
+para "encher" a própria caixa.
+
+Níveis: **0** camadas · **1** componentes · **2** sistemas. Fundo do canvas `slate-50` com grade de
+pontos `slate-200` a cada 20 px. Controles sobre o canvas: trilha (superior esquerdo), zoom (superior
+direito) e indicador de nível (inferior esquerdo).
 
 ## 6. Responsividade
 
@@ -141,7 +151,7 @@ Breakpoints do Tailwind: `sm` 640 · `md` 768 · `lg` 1024 · `xl` 1280.
 | Cabeçalho | duas linhas: ícones na primeira, busca em largura total na segunda; só ícones nos botões | uma linha, rótulos curtos | completo, com nome/perfil do usuário | completo |
 | Navegação lateral | gaveta sobreposta, **começa fechada**, fecha ao escolher item | gaveta (abaixo de 768) / fixa (a partir de 768) | fixa 256 px | fixa |
 | Card do projeto | métricas abaixo do título, em coluna | métricas abaixo, em linha | título à esquerda, métricas à direita | idem |
-| Mapa E2E | canvas 68vh (mín. 420 px), largura total; controles de zoom 44 px no canto inferior direito; níveis e camadas de leitura roláveis na horizontal; lista em Macro camadas dentro da gaveta | idem com controles no topo | canvas em toda a largura, altura da janela menos 280 px (mín. 480 px) | idem |
+| Mapa E2E | canvas 68vh (mín. 420 px), largura total; controles de zoom 44 px no canto inferior direito; níveis roláveis na horizontal; lista em Macro camadas dentro da gaveta | idem com controles no topo | canvas em toda a largura, altura da janela menos 190 px (mín. 520 px) | idem |
 | Grades de cards | 1 coluna | 2 colunas | 3 colunas | 3–4 colunas |
 | Tabelas (matriz de tags, usuários) | rolagem horizontal no próprio contêiner | idem | completas | completas |
 | Modais | quase tela cheia (margem 12 px), rolagem interna | centralizados | centralizados | centralizados |

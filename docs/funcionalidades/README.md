@@ -8,7 +8,7 @@ testes. Para criar uma nova, copie [`_TEMPLATE.md`](./_TEMPLATE.md) com o próxi
 | [FT-01](./FT-01-autenticacao.md) | Autenticação, sessão e perfis | implementado | RF-001 a RF-006, RF-009, RF-010 |
 | [FT-02](./FT-02-usuarios.md) | Administração de usuários | implementado | RF-007, RF-008, RF-011 |
 | [FT-03](./FT-03-mapa-e2e.md) | Mapa E2E navegável e níveis 0/1/2 | implementado | RF-020 a RF-029 |
-| [FT-04](./FT-04-camadas-de-leitura.md) | Camadas de leitura do mapa | implementado | RF-030 |
+| [FT-04](./FT-04-camadas-de-leitura.md) | Camadas de leitura do mapa | retirada da interface (v1.1) | RF-030 |
 | [FT-05](./FT-05-modelo-e2e-codigo.md) | Editor e versões do modelo E2E | implementado | RF-031 a RF-035 |
 | [FT-06](./FT-06-arquitetura-como-codigo.md) | Importação/exportação como código e CSV | implementado | RF-040 a RF-048 |
 | [FT-07](./FT-07-visao-por-camadas.md) | Visão por camadas (lista, cards, matriz de tags) | implementado | RF-060, RF-062, RF-063 |

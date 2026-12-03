@@ -167,7 +167,7 @@ function chipLayout(n: MapNode) {
   for (let c = 1; c <= S.length; c++) {
     const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * 1.6) / c, chH = Math.min(9, (ih - (r - 1) * 1.6) / r);
     if (cw < 6 || chH < 2.5) continue;
-    const f = Math.min(chH * 0.48, (cw - chH) / (maxLen * 0.64), 5);
+    const f = Math.min(chH * 0.56, (cw - chH) / (maxLen * 0.6), 5.2);
     if (!best || f > best.f) best = { c, r, cw, chH, f };
   }
   if (!best) return null;
@@ -176,12 +176,35 @@ function chipLayout(n: MapNode) {
     font: B.f,
     items: S.map((s, i) => {
       const col = i % B.c, row = Math.floor(i / B.c);
-      return { x: ix + col * (B.cw + 1.6), y: iy + row * (B.chH + 1.6), w: B.cw, h: B.chH, label: fit(s.name.toUpperCase(), B.cw - B.chH - 3, B.f), s };
+      return { x: ix + col * (B.cw + 1.6), y: iy + row * (B.chH + 1.6), w: B.cw, h: B.chH, label: fit(s.name, B.cw - B.chH - 3, B.f, 0.6), s };
     }),
   };
 }
 
 /* --- Desenho -------------------------------------------------------------------------------- */
+
+/**
+ * Escala tipográfica do mapa (unidades do canvas). Em vez de cada texto encher a própria caixa,
+ * todos os títulos de um mesmo tipo usam o mesmo tamanho; só encolhem onde a caixa não comporta.
+ * - visão geral (nível 0): um tamanho para todas as camadas;
+ * - componentes (nível 1): um tamanho por grupo de irmãos (mesma camada ou bloco).
+ */
+const TYPE = { ov: 21, ovMin: 10, sub: 11, layer: 11, block: 7, capMax: 10, capMin: 5, rel: 7 };
+let capFs = new Map<string, number>();
+const capLabelBox = (b: Box) => ({ w: b.w - 10, h: b.h - 6 });
+function computeTypography(M: Model) {
+  capFs = new Map();
+  const groups = new Map<string, MapNode[]>();
+  M.list.forEach((n) => {
+    if (n.kind !== "capability" || n.vertical || !n.parent) return;
+    const k = n.parent.id; (groups.get(k) || groups.set(k, []).get(k)!).push(n);
+  });
+  groups.forEach((caps, k) => {
+    // tamanho comum: o maior que cabe em pelo menos 80% das caixas do grupo
+    const fits = caps.map((c) => { const lb = capLabelBox(c.box!); return wrap(c.name, lb.w, lb.h, TYPE.capMax, TYPE.capMin, 0.6).fs; }).sort((a, b) => a - b);
+    capFs.set(k, fits[Math.floor((fits.length - 1) * 0.2)]);
+  });
+}
 
 function textLines(lines: string[], cx: number, cy: number, fs: number, cls = "") {
   const y0 = cy - (lines.length - 1) * fs * 1.15 / 2 + fs * 0.35;
@@ -194,15 +217,17 @@ function badge(x: number, y: number, txt: string | number, fs: number) {
 function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   const b = n.box!;
   if (rot) {
-    const t = wrap(title, b.h - 24, b.w - 10, 18, 7, 0.66), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(title, b.h - 24, b.w - 10, 13, 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     return `<g class="ov" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs, "ot")}</g>`;
   }
-  const ov = wrap(title, b.w - 28, b.h * 0.6, 30, 8, 0.66);
-  const sfs = Math.max(5.5, Math.min(ov.fs * 0.34, 9)), sw = sub.length * sfs * 0.66 + sfs * 2.4, sh = sfs * 2;
-  const total = ov.lines.length * ov.fs * 1.15 + sh + sfs;
-  const cy = b.y + b.h / 2 - total / 2 + ov.lines.length * ov.fs * 1.15 / 2, sy = cy + ov.lines.length * ov.fs * 0.575 + sfs * 0.9;
-  const pill = sub && sw < b.w - 16 ? `<g class="os"><rect x="${b.x + b.w / 2 - sw / 2}" y="${sy}" width="${sw}" height="${sh}" rx="${sh / 2}"/><text x="${b.x + b.w / 2}" y="${sy + sh / 2 + sfs * 0.36}" font-size="${sfs}" text-anchor="middle">${esc(sub)}</text></g>` : "";
-  return `<g class="ov">${textLines(ov.lines, b.x + b.w / 2, cy, ov.fs, "ot")}${pill}</g>`;
+  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, TYPE.ov, TYPE.ovMin, 0.58);
+  const sfs = Math.min(TYPE.sub, Math.max(7, ov.fs * 0.55));
+  const showSub = !!sub && sub.length * sfs * 0.55 < b.w - 16 && b.h > ov.lines.length * ov.fs * 1.15 + sfs * 2.6;
+  const total = ov.lines.length * ov.fs * 1.15 + (showSub ? sfs * 1.9 : 0);
+  const top = b.y + b.h / 2 - total / 2;
+  const cy = top + ov.lines.length * ov.fs * 1.15 / 2;
+  const subEl = showSub ? `<text class="os" x="${b.x + b.w / 2}" y="${top + ov.lines.length * ov.fs * 1.15 + sfs * 1.2}" font-size="${sfs}" text-anchor="middle">${esc(sub)}</text>` : "";
+  return `<g class="ov">${textLines(ov.lines, b.x + b.w / 2, cy, ov.fs, "ot")}${subEl}</g>`;
 }
 
 /** Dica nativa (<title>) ao passar o mouse: nome, descrição e situação no cadastro. */
@@ -220,31 +245,36 @@ function drawNode(n: MapNode) {
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
     const top = n.parent!.kind === "root" && !!n.children && !n.children.some((c) => c.at);
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 13}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name.toUpperCase(), `${n.children!.length} domínios`) : ""}</g>`;
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 14}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} domínios`) : ""}</g>`;
   }
   if (n.kind === "layer") {
-    const t = fit(n.name.toUpperCase(), b.w - 40, 9.5, 0.66);
-    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 16}" font-size="9.5">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6)}${overviewBlock(n, n.name.toUpperCase(), `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
+    const t = fit(n.name, b.w - 44, TYPE.layer, 0.58);
+    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 16}" font-size="${TYPE.layer}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
   }
-  if (n.kind === "block") return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 10}" font-size="6">${esc(fit(n.name.toUpperCase(), b.w - 10, 6, 0.7))}</text></g>`;
+  if (n.kind === "block") return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 10.5}" font-size="${TYPE.block}">${esc(fit(n.name.toUpperCase(), b.w - 10, TYPE.block, 0.68))}</text></g>`;
   const up = n.name.toUpperCase();
   let lbl: string, tl: string;
   if (n.vertical) {
-    const t = wrap(up, b.h - 16, b.w - 8, 14, 5, 0.66), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(n.name, b.h - 16, b.w - 8, 12, 5, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     lbl = `<g class="vl"><g class="lbl" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs)}</g></g>`;
     const lx = b.x + 9, ly = b.y + b.h / 2;
     tl = `<text class="tl" transform="rotate(-90 ${lx} ${ly})" x="${lx}" y="${ly + 2}" font-size="6" text-anchor="middle">${esc(fit(up, b.h - 12, 6))}</text>`;
   } else {
-    const t = wrap(up, b.w - 7, b.h - 4, 7, 3.5);
+    const lb = capLabelBox(b), g = capFs.get(n.parent!.id) ?? 7;
+    const t = wrap(n.name, lb.w, lb.h, g, Math.min(g, TYPE.capMin), 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
-    tl = `<text class="tl" x="${b.x + 3.5}" y="${b.y + 7.2}" font-size="4.8">${esc(fit(up, b.w - 7, 4.8, 0.7))}</text>`;
+    tl = `<text class="tl" x="${b.x + 3.5}" y="${b.y + 7.4}" font-size="5.2">${esc(fit(n.name, b.w - 7, 5.2, 0.62))}</text>`;
   }
   const chips = n.chip ? `<g class="chips">${n.chip.items.map((c) => {
     const sq = c.h - 1.6, f = n.chip!.font;
     return `<g class="chip" data-sys="${esc(c.s.name)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(1.8, c.h / 3)}"/><rect x="${c.x + 0.8}" y="${c.y + 0.8}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + 0.8 + sq / 2}" y="${c.y + c.h / 2 + f * 0.34}" font-size="${f * 0.9}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text x="${c.x + c.h + 1.2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
   }).join("")}</g>` : "";
+  const nS = n.systems.length;
+  const empTxt = !nS ? (b.w > 60 ? "Nenhum sistema cadastrado" : "Sem sistemas") : b.w > 70 ? `${nS} sistemas · aproxime para ver` : `${nS} sistemas`;
+  const emp = !n.vertical && n.kind !== "actor" && !n.spine
+    ? `<text class="emp" x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 3}" font-size="4.6" text-anchor="middle">${empTxt}</text>` : "";
   const cls = `n cap${n.kind === "actor" ? " actor" : ""}${n.vertical ? " vert" : ""}${n.spine ? " spine" : ""}`;
-  return `<g class="${cls}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${n.spine ? overviewBlock(n, up, "", true) : ""}</g>`;
+  return `<g class="${cls}${n.systems.length ? "" : " none"}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${emp}${n.spine ? overviewBlock(n, n.name, "", true) : ""}</g>`;
 }
 
 function side(b: Box, p: number[]) {
@@ -270,7 +300,7 @@ function drawRel(M: Model, r: Relation) {
   const pts = route(M, r), d = "M" + pts.map((p) => p.join(" ")).join("L");
   let lab = "";
   if (r.label) {
-    const fs = 5.6, tw = r.label.length * fs * 0.6 + fs * 1.6;
+    const fs = TYPE.rel, tw = r.label.length * fs * 0.6 + fs * 1.6;
     if (r.labelAt) lab = pillLabel(r.label, r.labelAt[0], r.labelAt[1] - 2, fs, "start");
     else {
       let best = 0, L = 0;
@@ -281,7 +311,10 @@ function drawRel(M: Model, r: Relation) {
       else lab = pillLabel(r.label, mx, my - 6 - tw / 2, fs, "middle", true);
     }
   }
-  return `<g class="r" data-rel="${r.i}"><path d="${d}" marker-end="url(#e2e-ah)"${r.both ? ' marker-start="url(#e2e-ah)"' : ""}/>${lab}</g>`;
+  // relação interna a uma mesma camada: some na visão geral (nível 0), onde a camada é um cartão só
+  const topOf = (id: string) => { let n = M.byId.get(id)!; while (n.parent && n.parent.kind !== "root" && !(n.parent.kind === "zone" && n.parent.parent?.kind === "root" && n.kind === "layer")) n = n.parent; return n.id; };
+  const inner = topOf(r.from) === topOf(r.to) && M.byId.get(r.from)!.kind !== "layer" && M.byId.get(r.to)!.kind !== "layer";
+  return `<g class="r${inner ? " inner" : ""}" data-rel="${r.i}"><path d="${d}" marker-end="url(#e2e-ah)"${r.both ? ' marker-start="url(#e2e-ah)"' : ""}/>${lab}</g>`;
 }
 
 /* --- Controlador ------------------------------------------------------------------------- */
@@ -321,6 +354,7 @@ export class MapEngine {
 
   setModel(M: Model, keepView = false) {
     this.M = M;
+    computeTypography(M);
     this.vp.innerHTML = M.list.map(drawNode).join("") + M.rels.map((r) => drawRel(M, r)).join("");
     this.vp.querySelectorAll<SVGGElement>("[data-id]").forEach((el) => { const n = M.byId.get(el.dataset.id!); if (n) n.el = el; });
     this.relEls = Array.from(this.vp.querySelectorAll<SVGGElement>(".r"));
@@ -374,6 +408,7 @@ export class MapEngine {
     const ms = Math.max(2.5, 8 / k);
     this.svg.querySelectorAll("marker").forEach((m) => { m.setAttribute("markerWidth", String(ms)); m.setAttribute("markerHeight", String(ms)); });
     const level = base === 0 ? 0 : open ? 2 : 1;
+    this.svg.dataset.level = String(level);
     this.ev.onView({ level, zoom: k });
   }
 

@@ -7,8 +7,8 @@ Substituir a imagem estática do E2E por um mapa gerado a partir de código, que
 do panorama das camadas até os sistemas de cada componente, sem trocar de tela.
 
 ## Comportamento
-- É o destaque da página inicial ("Arquitetura E2E"): primeiro elemento da página, em modo **Auto**,
-  ocupando toda a largura. As informações do projeto ficam abaixo; o diagrama antigo (imagem,
+- Fica na página inicial ("Arquitetura E2E"), logo abaixo do card do projeto, em modo **Auto** e
+  ocupando toda a largura. Só há o seletor de nível (sem barra de camadas de leitura); o diagrama antigo (imagem,
   Mermaid, construtor C4) continua em "Diagrama legado", recolhido.
 - **Níveis de detalhe** (botões no topo do card):
   - **Auto**: o nível acompanha o zoom.
@@ -33,7 +33,7 @@ do panorama das camadas até os sistemas de cada componente, sem trocar de tela.
 ## Onde está no código
 | Camada | Arquivos |
 |--------|----------|
-| Frontend | `src/components/E2EMap.tsx` (casca, níveis, camadas de leitura), `src/components/E2ELayerTree.tsx` (lista em Macro camadas), `src/e2emap/bridge.ts` (mapa ↔ barra lateral), `src/e2emap/engine.ts` (modelo, layout, SVG, câmera), `src/e2emap/e2emap.css`, `E2EArchitectureView.tsx` |
+| Frontend | `src/components/E2EMap.tsx` (casca, níveis), `src/components/E2ELayerTree.tsx` (lista em Macro camadas), `src/e2emap/bridge.ts` (mapa ↔ barra lateral), `src/e2emap/engine.ts` (modelo, layout, SVG, câmera), `src/e2emap/e2emap.css`, `E2EArchitectureView.tsx` |
 | Backend | `app/architecture.py` (validação, versões, semente), `app/routers/architecture.py` |
 | API | `GET /api/architecture/e2e` |
 | Modelo | `architecture/e2e.arch.yaml` (semente no primeiro boot) |
@@ -41,7 +41,8 @@ do panorama das camadas até os sistemas de cada componente, sem trocar de tela.
 ## Critérios de aceite
 - [x] Em nível 0, só camadas sólidas; em 1, componentes; em 2, sistemas — independentemente do zoom.
 - [x] Clicar em "Order Management" em Macro camadas leva o mapa até a caixa, que mostra o sistema "HPSD - SOM".
-- [x] A página inicial abre no mapa em modo Auto, sem painel à direita.
+- [x] A página inicial mostra o card do projeto e, abaixo, o mapa em modo Auto, sem painel à direita.
+- [x] Paleta e escala tipográfica do design system (seção 5): sem blocos saturados; títulos do mesmo tipo com o mesmo tamanho.
 - [x] `#order-management` na URL abre o mapa focado nessa caixa.
 - [x] Funciona com pinça e controles de 44 px em 390 px de largura.
 

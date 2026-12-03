@@ -32,13 +32,13 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-027 | Cada caixa tem link direto pela URL (`#id`) que abre o mapa já focado nela. | S | implementado | v1 | manual |
 | RF-028 | Componentes ligam-se aos sistemas do cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acentos e espaços). | M | implementado | v1 | `test_csv_exports` |
 | RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado na validação do modelo (Editar → Mapa E2E) e aparece como lacuna (rosa) no mapa e na lista. | S | implementado | v1.1 | manual |
-| RF-030 | Camadas de leitura sobre o mesmo desenho: Estrutura, Cobertura (densidade de sistemas e lacunas), Obsolescência (tag OBSOLETO) e Domínio (qualquer tag). | M | implementado | v1 | manual |
+| RF-030 | Camadas de leitura (Cobertura, Obsolescência, Domínio) sobre o desenho. **Retiradas da interface na v1.1** a pedido (a barra poluía o mapa); o motor mantém o suporte para uso futuro. | C | removido | v1.1 | — |
 | RF-031 | Editor do modelo no portal (Editar → Mapa E2E) com validação contra o cadastro antes de salvar. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-032 | Cada gravação do modelo cria uma versão com autor, data e comentário; histórico consultável. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-033 | Gravação do modelo detecta edição concorrente (versão base diferente → conflito). | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-034 | Leitura pode pré-visualizar mudanças no modelo, mas não salvar. | M | implementado | v1 | `test_viewer_cannot_write` |
 | RF-035 | Casos de uso desenhados como caminhos sobre o mapa. | C | planejado | v1 | — |
-| RF-036 | A página inicial abre no mapa E2E em modo **Auto**, como primeiro elemento da página; as informações do projeto ficam abaixo dele. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | v1.1 | manual |
+| RF-036 | A página inicial mostra o card do projeto no topo e, logo abaixo, o mapa E2E em modo **Auto**, em toda a largura. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | v1.1 | manual |
 
 ## Arquitetura como código e CSV — FT-06
 

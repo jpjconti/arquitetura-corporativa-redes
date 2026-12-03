@@ -1,6 +1,6 @@
 # FT-04 · Camadas de leitura do mapa
 
-**Status:** implementado · **Requisitos:** RF-030 · **Perfis:** todos
+**Status:** retirada da interface na v1.1 (o motor ainda suporta) · **Requisitos:** RF-030 · **Perfis:** todos
 
 ## Objetivo
 Responder perguntas de governança olhando o próprio desenho: onde faltam sistemas, onde há legado,
