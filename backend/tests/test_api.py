@@ -110,3 +110,16 @@ def test_firestore_value_decoder():
         "ragEnabled": {"booleanValue": True}, "x": {"nullValue": None},
     }}}
     assert _fs_value(raw) == {"groups": [{"id": "g_1", "size": 3}], "ragEnabled": True, "x": None}
+
+
+def test_index_html_etag_follows_content(client, tmp_path, monkeypatch):
+    """Na Vercel as datas dos arquivos são fixas: o ETag do HTML tem de mudar com o conteúdo."""
+    from app import main
+    (tmp_path / "index.html").write_text("<script src=/assets/index-AAA.js></script>")
+    monkeypatch.setattr(main, "_static", tmp_path)
+    r1 = client.get("/qualquer")
+    assert r1.status_code == 200 and r1.headers["cache-control"] == "no-cache"
+    assert client.get("/", headers={"If-None-Match": r1.headers["etag"]}).status_code == 304
+    (tmp_path / "index.html").write_text("<script src=/assets/index-BBB.js></script>")
+    r2 = client.get("/", headers={"If-None-Match": r1.headers["etag"]})
+    assert r2.status_code == 200 and "BBB" in r2.text

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Aplicação única: API em /api e o frontend React (build estático) em /."""
 
+import hashlib
 import logging
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 
@@ -91,11 +92,17 @@ if (_static / "assets").is_dir():
 
 
 @app.get("/{path:path}", include_in_schema=False)
-def spa(path: str):
+def spa(path: str, request: Request):
     candidate = (_static / path).resolve()
     if path and candidate.is_file() and _static.resolve() in candidate.parents:
         return FileResponse(candidate)
     index = _static / "index.html"
     if index.is_file():
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        # ETag pelo conteúdo: na Vercel todos os arquivos têm a mesma data, e o ETag padrão
+        # (data + tamanho) se repetia entre deploys, deixando o Chrome com o HTML antigo (304).
+        html = index.read_bytes()
+        etag = '"' + hashlib.sha256(html).hexdigest()[:32] + '"'
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+        return Response(html, media_type="text/html; charset=utf-8", headers={"ETag": etag, "Cache-Control": "no-cache"})
     return JSONResponse({"detail": "Frontend não compilado. Rode `npm run build` em frontend/."}, status_code=404)
