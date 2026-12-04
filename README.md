@@ -37,7 +37,7 @@ docker compose exec app python -m app.cli import-csv /tmp/arquitetura-exemplo.cs
   o layout do mapa (zona, estilo, posição numa grade de 24 colunas). Exportar, importar (carga completa
   com prévia) e modelo vazio. Colunas em inglês, com sinônimos em português.
 - **Mapa** desenhado pelo cadastro: zonas, camadas (normal, externa, barra), blocos, componentes e
-  sistemas; zoom, foco, trilha, lista em Macro camadas, link direto por caixa.
+  sistemas; zoom, foco, trilha, link direto por caixa.
 - **Ficha do sistema** ao clicar; editor/admin adicionam, editam, movem e excluem sistemas pelo mapa.
 - **Nova arquitetura** (admin): backup e recomeço do zero.
 - Visões por camada (lista, cards, matriz de tags, heatmap, flow map, C4), casos de uso, tags, busca,

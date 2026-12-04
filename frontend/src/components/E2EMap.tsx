@@ -118,7 +118,7 @@ export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, ove
 
       <div>
         {/* canvas: ocupa toda a largura; a navegação por lista fica em Macro camadas, na barra lateral */}
-        <div ref={stageRef} className="e2e-canvas relative overflow-hidden h-[68vh] min-h-[420px] lg:h-[calc(100vh-190px)] lg:min-h-[520px]" tabIndex={0} aria-label="Mapa da arquitetura">
+        <div ref={stageRef} className="e2e-canvas relative overflow-hidden h-[min(calc(100svh-200px),125vw)] min-h-[360px] md:h-[calc(100svh-220px)] md:min-h-[480px] lg:h-[calc(100vh-250px)] lg:min-h-[520px]" tabIndex={0} aria-label="Mapa da arquitetura">
           <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full" role="img" aria-label="Mapa navegável da arquitetura E2E">
             <g ref={vpRef} />
           </svg>

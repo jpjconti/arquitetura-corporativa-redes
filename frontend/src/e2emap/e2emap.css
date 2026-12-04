@@ -12,46 +12,46 @@
 .e2e-svg .zone.top > rect.b { fill: #fff; stroke: #e2e8f0; stroke-dasharray: none; }
 
 /* camadas (nível 1+) */
-.e2e-svg .layer > rect.b { fill: #fff; stroke: #dbe3ee; stroke-width: 1; }
-.e2e-svg .lt { fill: #0f172a; font-weight: 800; letter-spacing: -.005em; }
-.e2e-svg .lb rect { fill: #eef2ff; } .e2e-svg .lb text { fill: #4338ca; font-weight: 800; }
+.e2e-svg .layer > rect.b { fill: #fff; stroke: #e3e8f0; stroke-width: 1; }
+.e2e-svg .lt { fill: #1e293b; font-weight: 700; letter-spacing: -.005em; }
+.e2e-svg .lb rect { fill: #f1f5f9; } .e2e-svg .lb text { fill: #64748b; font-weight: 700; }
 .e2e-svg .block > rect.b { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1; }
-.e2e-svg .bt { fill: #64748b; font-weight: 800; letter-spacing: .08em; }
+.e2e-svg .bt { fill: #7b8798; font-weight: 700; letter-spacing: .08em; }
 
 /* componentes */
-.e2e-svg .cap > rect.b { fill: #eef4fb; stroke: #c9d8ea; stroke-width: 1; }
-.e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: #1e3a5f; font-weight: 600; }
+.e2e-svg .cap > rect.b { fill: #f5f7fb; stroke: #dde4ee; stroke-width: 1; }
+.e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: #263548; font-weight: 600; }
 .e2e-svg .cap .tl { fill: #334155; font-weight: 700; }
-.e2e-svg .cap.actor > rect.b { fill: #f1f5f9; stroke: #cbd5e1; }
-.e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: #334155; font-weight: 700; }
-.e2e-svg .cap.open > rect.b { fill: #fff; stroke: #c9d8ea; }
+.e2e-svg .cap.actor > rect.b { fill: #f4f6f9; stroke: #dbe1ea; }
+.e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: #334155; font-weight: 600; }
+.e2e-svg .cap.open > rect.b { fill: #fff; stroke: #dde4ee; }
 .e2e-svg .cap.open.vert .lbl, .e2e-svg .cap.open.vert .lbl tspan { fill: #1e3a5f; }
-.e2e-svg .cap.spine > rect.b { fill: #f1f5ff; stroke: #c7d2fe; }
-.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan { fill: #3730a3; font-weight: 700; }
+.e2e-svg .cap.spine > rect.b { fill: #f5f6fc; stroke: #dfe3f3; }
+.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan { fill: #3f4a7a; font-weight: 600; }
 
 /* interação */
 .e2e-svg .n { cursor: pointer; }
-.e2e-svg .layer:hover > rect.b { stroke: #a5b4fc; }
-.e2e-svg .cap:not(.open):hover > rect.b { fill: #e0e9f6; stroke: #94b3d6; }
+.e2e-svg .layer:hover > rect.b { stroke: #c3cbe8; }
+.e2e-svg .cap:not(.open):hover > rect.b { fill: #edf1f8; stroke: #b9c6db; }
 .e2e-svg .n.sel > rect.b { stroke: #4f46e5 !important; stroke-opacity: 1 !important; stroke-width: 2 !important; stroke-dasharray: none !important; }
 
 /* visão geral (nível 0): cartões claros com título escuro */
 .e2e-svg .ov { display: none; }
-.e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: #1e1b4b; font-weight: 800; letter-spacing: -.01em; }
-.e2e-svg .ov .os { fill: #64748b; font-weight: 600; }
+.e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: #1e293b; font-weight: 700; letter-spacing: -.01em; }
+.e2e-svg .ov .os { fill: #8391a5; font-weight: 500; }
 .e2e-svg[data-lod=overview] .ov { display: inline; }
-.e2e-svg[data-lod=overview] .layer > rect.b { fill: #f3f5ff; stroke: #c7d2fe; stroke-width: 1.2; }
-.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: #eef2ff; stroke: #818cf8; }
-.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #334155; stroke: #1e293b; }
-.e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: #fff; }
-.e2e-svg[data-lod=overview] .zone.top .os { fill: #cbd5e1; }
+.e2e-svg[data-lod=overview] .layer > rect.b { fill: #f7f8fc; stroke: #e1e5ef; stroke-width: 1; }
+.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: #f1f3fa; stroke: #b8c2e0; }
+.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #eef1f5; stroke: #d8dee8; }
+.e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: #334155; }
+.e2e-svg[data-lod=overview] .zone.top .os { fill: #8391a5; }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
 .e2e-svg[data-lod=overview] .bt { display: none; }
 .e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
-.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #e8ecff; stroke: #c7d2fe; }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #f1f2fa; stroke: #dde1f0; }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
-.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #3730a3; }
+.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #3f4a7a; }
 
 /* sistemas (nível 2): todos os componentes no mesmo padrão — título no canto, sistemas abaixo */
 .e2e-svg .cap .emp { display: none; fill: #94a3b8; font-weight: 600; font-style: italic; }
@@ -62,8 +62,8 @@
 .e2e-svg .cap .chips, .e2e-svg .cap .tl { display: none; }
 .e2e-svg .cap.open .chips, .e2e-svg .cap.open .tl { display: inline; }
 .e2e-svg .cap.open:not(.vert) .lbl { display: none; }
-.e2e-svg .chip > rect.cb { fill: #fff; stroke: #dbe3ee; stroke-width: .4; }
-.e2e-svg .chip text { fill: #1e293b; font-weight: 600; }
+.e2e-svg .chip > rect.cb { fill: #fff; stroke: #e2e8f0; stroke-width: .4; }
+.e2e-svg .chip text { fill: #334155; font-weight: 500; }
 .e2e-svg .chip .avt { fill: #fff; font-weight: 800; }
 .e2e-svg .chip.hl > rect.cb { fill: #4f46e5; stroke: #4338ca; }
 .e2e-svg .chip.hl text:not(.avt) { fill: #fff; }

@@ -8,7 +8,7 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 
 ## Comportamento
 - Botão **Modo desenho** no cabeçalho do mapa (só admin). O mapa vira um canvas editável com o mesmo
-  desenho; a lista Macro camadas continua navegando e selecionando.
+  desenho; sem barra lateral desde a v2.3.
 - Ferramentas: Selecionar, Camada, Módulo, Bloco, Moldura, Texto, Retângulo, Elipse, Linha, Seta,
   Conexão. Desenhar = arrastar (ou clicar, para o tamanho padrão).
 - **Camada** cria a camada no cadastro. **Módulo** precisa ser desenhado dentro de uma camada e cria

@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 2.2 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 04/12/2026 · **Versão:** 2.3 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 
@@ -88,6 +88,8 @@ com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 
 6. Avaliar o plano Pro da Vercel e o *branching* do Neon para previews.
 
 ## Pontos de atenção
+
+- Quem abriu o portal no Chrome antes da v2.3 pode precisar recarregar uma vez (Ctrl+Shift+R / Cmd+Shift+R).
 
 - A importação da planilha **substitui** camadas, componentes, sistemas e tags: exporte antes.
 - Repositório sem arquivo `LICENSE`, embora o código declare Apache-2.0.

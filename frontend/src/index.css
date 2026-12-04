@@ -28,3 +28,7 @@
     scrollbar-width: none;
   }
 }
+
+/* barras horizontais roláveis sem barra visível (navegação do topo no celular) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

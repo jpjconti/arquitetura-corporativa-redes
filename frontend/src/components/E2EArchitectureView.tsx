@@ -287,57 +287,23 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
   const totalTags = data.tags.length;
 
   return (
-    <div className="max-w-[1850px] mx-auto space-y-6 pb-12 animate-fade-in">
-      {/* 1. Cabeçalho do projeto */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-3 max-w-3xl">
-          <div className="flex items-center gap-2">
-            <span className={cn(
-              "px-2.5 py-0.5 rounded-full text-[8.5px] font-bold uppercase tracking-widest text-white shadow-sm flex items-center justify-center gap-1",
-              themeColor || "bg-[#4f46e5]"
-            )}>
-              <span className="w-1 h-1 rounded-full bg-white/70 animate-pulse shrink-0" />
-              Visão geral
-            </span>
+    <div className="space-y-4 sm:space-y-5 pb-10 animate-fade-in">
+      {/* 1. Cabeçalho do projeto: uma faixa compacta, para o mapa ficar em destaque */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-lg sm:text-xl xl:text-2xl font-bold text-slate-800 tracking-tight leading-tight truncate">{projectName}</h1>
             {data.settings.environmentLabel && (
-              <span className="bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 rounded-full text-[8.5px] font-medium text-slate-500 uppercase tracking-widest flex items-center justify-center">
-                {data.settings.environmentLabel}
-              </span>
+              <span className="bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full text-[10px] font-medium text-slate-500 uppercase tracking-wider">{data.settings.environmentLabel}</span>
             )}
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight leading-none">
-            {projectName}
-          </h1>
-          <p className="text-sm text-slate-500 leading-relaxed max-w-xl">
-            {projectDescription || "Mapa estrutural completo de ponta a ponta integrando a jornada de canais digitais, de exposição corporativa, microsserviços core e bancos de persistência."}
-          </p>
+          {projectDescription && <p className="text-[13px] text-slate-500 leading-snug mt-0.5 line-clamp-2 max-w-3xl">{projectDescription}</p>}
         </div>
-
-        {/* Status & Version Dashboard Card */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row gap-6 shrink-0 lg:max-w-md w-full sm:w-auto shadow-inner">
-          <div className="space-y-1 sm:border-r border-slate-200 sm:pr-6">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Última Versão</span>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-sm font-black text-slate-800 bg-white border border-slate-200/80 px-2 py-0.5 rounded-lg shadow-sm">
-                {version || "v1.3.0"}
-              </span>
-            </div>
-          </div>
-          <div className="space-y-1 sm:border-r border-slate-200 sm:pr-6">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Atualização</span>
-            <div className="flex items-center gap-1.5 mt-1 text-slate-700 font-bold text-xs">
-              <Calendar size={13} className="text-indigo-500" />
-              <span>{lastUpdated || "01/06/2026"}</span>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Status Interno</span>
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <span className={cn("w-2 h-2 rounded-full animate-pulse", statusColors.dot)} />
-              <span className={cn("text-[10px] font-black uppercase tracking-wider", statusColors.text)}>{currentStatus}</span>
-            </div>
-          </div>
-        </div>
+        <dl className="grid grid-cols-3 gap-3 sm:gap-6 shrink-0 text-left">
+          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Versão</dt><dd className="text-[13px] font-semibold text-slate-700 mt-0.5">{version || "—"}</dd></div>
+          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Atualização</dt><dd className="text-[13px] font-semibold text-slate-700 mt-0.5 flex items-center gap-1"><Calendar size={12} className="text-slate-400" />{lastUpdated || "—"}</dd></div>
+          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Status</dt><dd className="text-[12px] font-semibold mt-0.5 flex items-center gap-1.5"><span className={cn("w-1.5 h-1.5 rounded-full", statusColors.dot)} /><span className={statusColors.text}>{currentStatus}</span></dd></div>
+        </dl>
       </div>
 
       {/* 2. Mapa (modo Auto) ou Modo desenho (admin) */}
@@ -349,7 +315,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
       <E2EMap
         actions={canDesign && onDesignChange ? (
           <button onClick={() => setDesigning(true)} title="Desenhar camadas, módulos, sistemas, textos e conexões"
-            className="h-[38px] px-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-extrabold flex items-center gap-1.5 whitespace-nowrap">
+            className="hidden md:flex h-[38px] px-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-extrabold items-center gap-1.5 whitespace-nowrap">
             <PenTool size={14} /> Modo desenho
           </button>
         ) : null}

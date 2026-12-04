@@ -300,13 +300,15 @@ function chipLayout(n: MapNode) {
   const S = n.systems; if (!S.length) return null;
   const b = n.box!, v = n.vertical;
   const ix = b.x + (v ? 16 : 3), iy = b.y + (v ? 4 : 10), iw = b.w - (v ? 20 : 6), ih = b.h - (v ? 8 : 13);
-  const maxLen = Math.min(15, Math.max(...S.map((s) => s.name.length)));
+  // fonte única para todos os sistemas do mapa; colunas: o mínimo que cabe na altura
   let best: { c: number; r: number; cw: number; chH: number; f: number } | null = null;
-  for (let c = 1; c <= S.length; c++) {
-    const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * 1.6) / c, chH = Math.min(9, (ih - (r - 1) * 1.6) / r);
-    if (cw < 6 || chH < 2.5) continue;
-    const f = Math.min(chH * 0.56, (cw - chH) / (maxLen * 0.6), 5.2);
-    if (!best || f > best.f) best = { c, r, cw, chH, f };
+  for (let f = TYPE.chip; f >= 3 && !best; f -= 0.4) {
+    const chH = f / 0.56;
+    for (let c = 1; c <= S.length; c++) {
+      const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * 1.6) / c;
+      if (cw < chH + f * 3) break;
+      if (r * chH + (r - 1) * 1.6 <= ih) { best = { c, r, cw, chH, f }; break; }
+    }
   }
   if (!best) return null;
   const B = best;
@@ -327,8 +329,12 @@ function chipLayout(n: MapNode) {
  * - visão geral (nível 0): um tamanho para todas as camadas;
  * - componentes (nível 1): um tamanho por grupo de irmãos (mesma camada ou bloco).
  */
-const TYPE = { ov: 21, ovMin: 10, sub: 11, layer: 11, block: 7, capMax: 10, capMin: 5, rel: 7 };
+/* Escala tipográfica ÚNICA no mapa inteiro: todas as camadas com o mesmo tamanho de título, todos
+   os módulos com o mesmo tamanho de nome, todos os sistemas com o mesmo tamanho; o que não cabe
+   quebra linha ou ganha reticências (o nome inteiro fica na dica ao passar o mouse). */
+const TYPE = { ov: 17, ovMin: 12, sub: 9.5, layer: 10.5, block: 6.6, capMax: 8, capMin: 6.2, chip: 4.4, rel: 7 };
 let capFs = new Map<string, number>();
+let ovFs: number = TYPE.ov, capG = 7;
 const capLabelBox = (b: Box) => ({ w: b.w - 10, h: b.h - 6 });
 function computeTypography(M: Model) {
   capFs = new Map();
@@ -337,11 +343,16 @@ function computeTypography(M: Model) {
     if (n.kind !== "capability" || n.vertical || !n.parent) return;
     const k = n.parent.id; (groups.get(k) || groups.set(k, []).get(k)!).push(n);
   });
-  groups.forEach((caps, k) => {
-    // tamanho comum: o maior que cabe em pelo menos 80% das caixas do grupo
-    const fits = caps.map((c) => { const lb = capLabelBox(c.box!); return wrap(c.name, lb.w, lb.h, TYPE.capMax, TYPE.capMin, 0.6).fs; }).sort((a, b) => a - b);
-    capFs.set(k, fits[Math.floor((fits.length - 1) * 0.2)]);
-  });
+  // módulos: um tamanho para o mapa todo (o maior que cabe em ~85% das caixas)
+  const all = [...groups.values()].flat();
+  const fits = all.map((c) => { const lb = capLabelBox(c.box!); return wrap(c.name, lb.w, lb.h, TYPE.capMax, TYPE.capMin, 0.6).fs; }).sort((a, b) => a - b);
+  capG = fits.length ? fits[Math.floor((fits.length - 1) * 0.15)] : TYPE.capMax;
+  groups.forEach((_, k) => capFs.set(k, capG));
+  // visão geral (nível 0): um tamanho para todos os títulos de camada
+  const ovs = M.list.filter((n) => n.box && ((n.kind === "layer" && !n.bar) || n.kind === "zone")).map((n) => {
+    const b = n.box!; return wrap(n.name, b.w - 24, b.h - TYPE.sub * 3, TYPE.ov, TYPE.ovMin, 0.58).fs;
+  }).sort((a, b) => a - b);
+  ovFs = ovs.length ? ovs[Math.floor((ovs.length - 1) * 0.1)] : TYPE.ov;
 }
 
 function textLines(lines: string[], cx: number, cy: number, fs: number, cls = "") {
@@ -355,11 +366,11 @@ function badge(x: number, y: number, txt: string | number, fs: number) {
 function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   const b = n.box!;
   if (rot) {
-    const t = wrap(title, b.h - 24, b.w - 10, 13, 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(title, b.h - 24, b.w - 10, Math.min(13, ovFs), 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     return `<g class="ov" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs, "ot")}</g>`;
   }
-  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, TYPE.ov, TYPE.ovMin, 0.58);
-  const sfs = Math.min(TYPE.sub, Math.max(7, ov.fs * 0.55));
+  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, ovFs, ovFs, 0.58);
+  const sfs = TYPE.sub;
   const showSub = !!sub && sub.length * sfs * 0.55 < b.w - 16 && b.h > ov.lines.length * ov.fs * 1.15 + sfs * 2.6;
   const total = ov.lines.length * ov.fs * 1.15 + (showSub ? sfs * 1.9 : 0);
   const top = b.y + b.h / 2 - total / 2;
@@ -412,8 +423,8 @@ function drawNodeBase(n: MapNode) {
     const lx = b.x + 9, ly = b.y + b.h / 2;
     tl = `<text class="tl" transform="rotate(-90 ${lx} ${ly})" x="${lx}" y="${ly + 2}" font-size="6" text-anchor="middle">${esc(fit(up, b.h - 12, 6))}</text>`;
   } else {
-    const lb = capLabelBox(b), g = capFs.get(n.parent!.id) ?? 7;
-    const t = wrap(n.name, lb.w, lb.h, g, Math.min(g, TYPE.capMin), 0.6);
+    const lb = capLabelBox(b), g = capFs.get(n.parent!.id) ?? capG;
+    const t = wrap(n.name, lb.w, lb.h, g, g, 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
     tl = `<text class="tl" x="${b.x + 3.5}" y="${b.y + 7.4}" font-size="5.2">${esc(fit(n.name, b.w - 7, 5.2, 0.62))}</text>`;
   }
@@ -529,7 +540,12 @@ export class MapEngine {
 
   constructor(private stage: HTMLElement, private svg: SVGSVGElement, private vp: SVGGElement, private ev: EngineEvents) {
     this.bind();
-    this.ro = new ResizeObserver(() => this.M && this.apply());
+    // tela mudou de tamanho (girar o celular, abrir painel): se a vista ainda é a inicial, reenquadra
+    this.ro = new ResizeObserver(() => {
+      if (!this.M) return;
+      if (this.sel === "e2e" && Math.abs(this.view.k - this.fitK) < 1e-6) { this.view = this.fitRoot(); this.paint(); }
+      this.apply();
+    });
     this.ro.observe(stage);
   }
 
@@ -544,7 +560,7 @@ export class MapEngine {
     this.vp.innerHTML = M.list.map(drawNode).join("") + extras;
     this.vp.querySelectorAll<SVGGElement>("[data-id]").forEach((el) => { const n = M.byId.get(el.dataset.id!); if (n) n.el = el; });
     if (!M.byId.has(this.sel)) this.sel = "e2e";
-    if (!keepView) this.view = this.fitBox(M.root.box!, 0.97);
+    if (!keepView) this.view = this.fitRoot();
     this.paint(); this.apply(true); this.mark();
   }
 
@@ -611,7 +627,15 @@ export class MapEngine {
     const r = this.rect(), k = Math.min(60, Math.max(this.kmin(), this.view.k * f)), g = k / this.view.k;
     this.animateTo({ k, x: r.width / 2 - (r.width / 2 - this.view.x) * g, y: r.height / 2 - (r.height / 2 - this.view.y) * g });
   }
-  fitAll() { if (this.M) this.animateTo(this.fitBox(this.M.root.box!, 0.97)); }
+  fitAll() { if (this.M) this.animateTo(this.fitRoot()); }
+  private fitK = -1;
+  /** desenho inteiro: centrado na horizontal; alinhado ao topo quando sobra altura (celular em pé) */
+  fitRoot() {
+    const b = this.M!.root.box!, v = this.fitBox(b, 0.97), r = this.rect();
+    this.fitK = v.k;
+    const slack = r.height - b.h * v.k;
+    return slack > 80 ? { ...v, y: Math.min(slack / 2, 24) - b.y * v.k } : v;
+  }
 
   flyTo(n: MapNode) {
     if (n.kind === "root") return this.fitAll();

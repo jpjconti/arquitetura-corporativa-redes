@@ -117,6 +117,16 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 
 ## 5. Mapa
 
+**Tipografia única (v2.3):** um tamanho para todos os títulos de camada na visão geral, um para todos os
+nomes de módulo e um para todos os nomes de sistema, no mapa inteiro (calculados uma vez pelo que cabe
+em ~85–90% das caixas). O que não cabe quebra linha ou ganha reticências; o nome completo fica na dica.
+Paleta suavizada: camadas `#f7f8fc` / borda `#e1e5ef`, módulos `#f5f7fb` / `#dde4ee`, textos `#1e293b`
+peso 600–700 (nada de 800 no mapa), domínios externos claros (`#eef1f5`) em vez de cartão escuro.
+
+**Navegação do portal (v2.3):** sem barra lateral. Faixa fixa no topo (48 px, branca translúcida) com
+Arquitetura, Documentação, Casos de uso (lista) e as tags como pílulas-filtro; rola na horizontal no
+celular. Conteúdo até 2048 px de largura. Rodapé fino (28 px, branco) só a partir de `sm`.
+
 Paleta sóbria: fundos claros, bordas finas de 1 px e texto escuro. A cor forte (índigo `#4f46e5`)
 fica reservada para seleção, foco e ações (botão "Adicionar sistema"), nunca para preencher blocos.
 
@@ -166,7 +176,7 @@ Breakpoints do Tailwind: `sm` 640 · `md` 768 · `lg` 1024 · `xl` 1280.
 | Cabeçalho | duas linhas: ícones na primeira, busca em largura total na segunda; só ícones nos botões | uma linha, rótulos curtos | completo, com nome/perfil do usuário | completo |
 | Navegação lateral | gaveta sobreposta, **começa fechada**, fecha ao escolher item | gaveta (abaixo de 768) / fixa (a partir de 768) | fixa 256 px | fixa |
 | Card do projeto | métricas abaixo do título, em coluna | métricas abaixo, em linha | título à esquerda, métricas à direita | idem |
-| Mapa E2E | canvas 68vh (mín. 420 px), largura total; controles de zoom 44 px no canto inferior direito; níveis roláveis na horizontal; lista em Macro camadas dentro da gaveta | idem com controles no topo | canvas em toda a largura, altura da janela menos 190 px (mín. 520 px) | idem |
+| Mapa E2E | canvas ocupa a tela: `100svh − 220 px` (celular: até 125vw de altura, alinhado ao topo; desktop `100vh − 250 px`, mín. 520 px). Antes: canvas 68vh (mín. 420 px), largura total; controles de zoom 44 px no canto inferior direito; níveis roláveis na horizontal; lista em Macro camadas dentro da gaveta | idem com controles no topo | canvas em toda a largura, altura da janela menos 190 px (mín. 520 px) | idem |
 | Grades de cards | 1 coluna | 2 colunas | 3 colunas | 3–4 colunas |
 | Tabelas (matriz de tags, usuários) | rolagem horizontal no próprio contêiner | idem | completas | completas |
 | Modais | quase tela cheia (margem 12 px), rolagem interna | centralizados | centralizados | centralizados |

@@ -3,6 +3,22 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.3 — 04/12/2026
+
+### Corrigido
+- **Portal em branco no Chrome** depois de um deploy (Safari abria): na Vercel todos os arquivos têm a
+  mesma data, então o ETag do `index.html` se repetia e o Chrome ficava com o HTML antigo, que apontava
+  para um JS que não existe mais. O ETag agora é o hash do conteúdo (RF-160).
+- CI: validação do YAML removido trocada pela da planilha de exemplo.
+
+### Alterado
+- Mapa: um tamanho de fonte para todos os títulos de camada, um para todos os módulos e um para todos os
+  sistemas (RF-161); paleta mais suave e pesos de fonte menores; domínios externos em tom claro.
+- **Barra lateral removida** (RF-162): navegação numa faixa no topo, com as tags como filtros.
+- Responsividade (RF-163): cabeçalho do projeto em uma faixa compacta, mapa ocupando a altura da tela,
+  reenquadramento ao girar o celular, desenho alinhado ao topo no celular, rodapé fino, cabeçalho com
+  menos itens em telas médias, Modo desenho só a partir de tablet.
+
 ## 2.2 — 04/12/2026
 
 ### Adicionado
