@@ -27,6 +27,8 @@ def put_landscape(
     db: Session = Depends(get_db),
 ):
     payload.pop("revision", None)
+    if user.role != "admin":  # só o administrador altera o desenho (RF-150); editor mantém o atual
+        payload.pop("mapElements", None)
     try:
         report = sync(db, payload, base_revision)
     except ConflictError as e:

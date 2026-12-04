@@ -163,7 +163,7 @@ class MapElement(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
-    kind: Mapped[str] = mapped_column(String(16), default="box")
+    kind: Mapped[str] = mapped_column(String(16), default="box")  # + text, shape, link (v2.2)
     name: Mapped[str] = mapped_column(String(255), default="")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     at: Mapped[list | None] = mapped_column(JsonType, nullable=True)
@@ -171,6 +171,23 @@ class MapElement(Base):
     span: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rows: Mapped[int | None] = mapped_column(Integer, nullable=True)
     category_ids: Mapped[list | None] = mapped_column(JsonType, nullable=True)
+    # v2.2 (RF-150): camada do cadastro desenhada, conexões, estilo (cores, forma, fonte)
+    group_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    target_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    style: Mapped[dict | None] = mapped_column(JsonType, nullable=True)
+
+
+class MapVersion(Base):
+    """Versão salva do desenho do mapa (RF-155): permite restaurar o desenho a qualquer momento."""
+
+    __tablename__ = "map_versions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    comment: Mapped[str] = mapped_column(String(255), default="")
+    elements: Mapped[list] = mapped_column(JsonType, default=list)
+    author: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ToolTag(Base):

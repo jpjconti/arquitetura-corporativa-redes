@@ -1,0 +1,697 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * Modo desenho (RF-150 a RF-156), só administrador: desenhar camadas, inserir módulos e sistemas,
+ * mover/redimensionar caixas, editar textos e cores, molduras, formas livres e conexões.
+ * Cada mudança grava no cadastro (camada/módulo novos viram camada/componente) e no desenho
+ * (`mapElements`); desfazer/refazer na sessão e versões salvas no servidor.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  MousePointer2, Layers, Box, Boxes, SquareDashed, Type, Square, Circle, Minus, MoveRight, Spline,
+  Undo2, Redo2, Save, History, ZoomIn, ZoomOut, Maximize2, X, Trash2, Plus, ArrowUpToLine, ArrowDownToLine, Link2,
+} from "lucide-react";
+import type { Category, Group, LandscapeData, MapElement, MapElementKind, MapStyle } from "../types";
+import { buildModel, renderStatic, linkPoints, FREE, type Box as R } from "../e2emap/engine";
+import {
+  materialize, moveBy, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
+  freeze, bringToFront, sendToBack, uid, snap, lineBox,
+} from "../e2emap/design";
+import { listMapVersions, restoreMapVersion, saveMapVersion, type MapVersionRow } from "../services/api";
+import { cn } from "../lib/utils";
+import { e2eBridge } from "../e2emap/bridge";
+import "../e2emap/e2emap.css";
+
+type Tool = "select" | "layer" | "box" | "block" | "zone" | "text" | "rect" | "ellipse" | "line" | "arrow" | "link";
+type Drag =
+  | { t: "pan"; sx: number; sy: number; vx: number; vy: number }
+  | { t: "move"; id: string; sx: number; sy: number; moved: boolean }
+  | { t: "resize"; id: string; dir: string; start: R; sx: number; sy: number }
+  | { t: "point"; id: string; idx: 0 | 1 }
+  | { t: "draw"; tool: Tool; x0: number; y0: number; x1: number; y1: number };
+
+const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string }[] = [
+  { id: "select", label: "Selecionar", icon: MousePointer2, hint: "Clique para selecionar; arraste para mover; arraste o fundo para navegar" },
+  { id: "layer", label: "Camada", icon: Layers, hint: "Arraste para desenhar a camada (cria a camada no cadastro)" },
+  { id: "box", label: "Módulo", icon: Box, hint: "Clique ou arraste dentro de uma camada (cria o componente no cadastro)" },
+  { id: "block", label: "Bloco", icon: Boxes, hint: "Agrupador dentro da camada: arraste para desenhar" },
+  { id: "zone", label: "Moldura", icon: SquareDashed, hint: "Moldura tracejada com título, em volta de camadas" },
+  { id: "text", label: "Texto", icon: Type, hint: "Clique onde o texto deve ficar" },
+  { id: "rect", label: "Retângulo", icon: Square, hint: "Arraste para desenhar" },
+  { id: "ellipse", label: "Elipse", icon: Circle, hint: "Arraste para desenhar" },
+  { id: "line", label: "Linha", icon: Minus, hint: "Arraste do início ao fim" },
+  { id: "arrow", label: "Seta", icon: MoveRight, hint: "Arraste do início ao fim" },
+  { id: "link", label: "Conexão", icon: Spline, hint: "Clique na caixa de origem e depois na de destino" },
+];
+const KIND_LABEL: Record<MapElementKind, string> = {
+  zone: "Moldura", layer: "Camada", block: "Bloco", box: "Módulo", actor: "Caixa externa", spacer: "Espaço",
+  text: "Texto", shape: "Forma", link: "Conexão",
+};
+const SWATCH = ["#ffffff", "#f8fafc", "#eef2ff", "#e0e7ff", "#ecfeff", "#ecfdf5", "#fefce8", "#fff7ed", "#fef2f2", "#f5f3ff",
+  "#334155", "#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#64748b", "#94a3b8", "#0f172a"];
+const DEF: Partial<Record<Tool, [number, number]>> = { layer: [320, 140], box: [120, 40], block: [180, 100], zone: [400, 240], text: [160, 22], rect: [120, 60], ellipse: [120, 60] };
+
+interface Props {
+  data: LandscapeData;
+  onChange: (next: LandscapeData) => void;
+  onExit: () => void;
+  onOpenSystem: (toolId: string) => void;
+  onAddSystem: (categoryId: string) => void;
+  onRefresh: () => Promise<void>;
+}
+
+export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSystem, onAddSystem, onRefresh }) => {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [tool, setTool] = useState<Tool>("select");
+  const [sel, setSel] = useState<string | null>(null);
+  const [linkFrom, setLinkFrom] = useState<string | null>(null);
+  const [draft, setDraft] = useState<MapElement[] | null>(null);
+  const [drawBox, setDrawBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [view, setView] = useState({ x: 20, y: 20, k: 0.6 });
+  const [msg, setMsg] = useState<string | null>(null);
+  const [versions, setVersions] = useState<MapVersionRow[] | null>(null);
+  const [askVersion, setAskVersion] = useState<string | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const past = useRef<LandscapeData[]>([]);
+  const future = useRef<LandscapeData[]>([]);
+  const [, bump] = useState(0);
+
+  // desenho automático vira editável na primeira abertura (sem gravar até a primeira mudança)
+  const baseEls = useMemo(() => (data.mapElements?.length ? data.mapElements : materialize(data)), [data]);
+  const els = draft ?? baseEls;
+  const M = useMemo(() => buildModel({ ...data, mapElements: els }, data.settings.projectName), [data, els]);
+  const svgHtml = useMemo(() => renderStatic(M), [M]);
+  const selEl = sel ? els.find((e) => e.id === sel) : undefined;
+
+  const flash = (t: string) => { setMsg(t); window.setTimeout(() => setMsg((m) => (m === t ? null : m)), 3200); };
+
+  const commit = useCallback((next: Partial<LandscapeData>) => {
+    past.current.push(data); if (past.current.length > 100) past.current.shift();
+    future.current = [];
+    onChange({ ...data, ...next });
+    setDraft(null); bump((n) => n + 1);
+  }, [data, onChange]);
+  const commitEls = useCallback((next: MapElement[]) => commit({ mapElements: next }), [commit]);
+
+  const undo = useCallback(() => {
+    const prev = past.current.pop(); if (!prev) return;
+    future.current.push(data); onChange(prev); setDraft(null); bump((n) => n + 1);
+  }, [data, onChange]);
+  const redo = useCallback(() => {
+    const nxt = future.current.pop(); if (!nxt) return;
+    past.current.push(data); onChange(nxt); setDraft(null); bump((n) => n + 1);
+  }, [data, onChange]);
+
+  // ajusta o zoom ao abrir e guarda uma versão automática (o servidor não duplica)
+  const fit = useCallback(() => {
+    const st = stageRef.current, b = M.root.box; if (!st || !b) return;
+    const k = Math.min((st.clientWidth - 40) / b.w, (st.clientHeight - 40) / b.h);
+    setView({ k, x: (st.clientWidth - b.w * k) / 2, y: (st.clientHeight - b.h * k) / 2 });
+  }, [M]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fit(); saveMapVersion("Automática ao abrir o Modo desenho").catch(() => undefined); }, []);
+
+  // Macro camadas (barra lateral) continua navegável: selecionar na lista seleciona no desenho
+  useEffect(() => { e2eBridge.publish({ model: M, sel: sel || "e2e", empty: false }); }, [M, sel]);
+  useEffect(() => { e2eBridge.register((id) => setSel(id === "e2e" ? null : id)); return () => e2eBridge.register(null); }, []);
+
+  const toCanvas = (ev: { clientX: number; clientY: number }) => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return { x: (ev.clientX - r.left - view.x) / view.k, y: (ev.clientY - r.top - view.y) / view.k };
+  };
+
+  /* --- criação ---------------------------------------------------------------------------- */
+
+  const create = (t: Tool, x0: number, y0: number, x1: number, y1: number) => {
+    const dragged = Math.abs(x1 - x0) > 6 || Math.abs(y1 - y0) > 6;
+    const [dw, dh] = DEF[t] || [120, 60];
+    const rect: R = dragged
+      ? { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }
+      : { x: x0, y: y0, w: dw, h: dh };
+    const at: [number, number, number, number] = [snap(rect.x), snap(rect.y), Math.max(16, snap(rect.w)), Math.max(12, snap(rect.h))];
+    let next: Partial<LandscapeData> = {};
+    let el: MapElement;
+    if (t === "line" || t === "arrow") {
+      const p: [number, number, number, number] = dragged ? [snap(x0), snap(y0), snap(x1), snap(y1)] : [snap(x0), snap(y0), snap(x0 + 120), snap(y0)];
+      el = { id: uid("forma"), kind: "shape", name: "", at: lineBox(p), style: { shape: t, points: p } };
+    } else if (t === "rect" || t === "ellipse") {
+      el = { id: uid("forma"), kind: "shape", name: "", at, style: { shape: t } };
+    } else if (t === "text") {
+      el = { id: uid("texto"), kind: "text", name: "Texto", at };
+    } else if (t === "zone") {
+      el = { id: uid("moldura"), kind: "zone", name: "Nova moldura", at };
+    } else if (t === "layer") {
+      const g: Group = { id: uid("g"), title: "Nova camada", description: "" };
+      el = { id: uid("camada"), kind: "layer", name: g.title, at, groupId: g.id, parentId: containerAt(M, els, x0, y0, "layer") };
+      next = { groups: [...data.groups, g] };
+    } else if (t === "block") {
+      const parent = containerAt(M, els, x0, y0, "block");
+      if (!parent) { flash("Desenhe o bloco dentro de uma camada."); return; }
+      el = { id: uid("bloco"), kind: "block", name: "Novo bloco", at, parentId: parent };
+    } else {
+      const parent = containerAt(M, els, x0, y0, "box");
+      const gid = groupFor(data, els, parent);
+      if (!parent || !gid) { flash(parent ? "Esta área não está ligada a uma camada do cadastro: selecione a camada e escolha \"Camada do cadastro\"." : "Clique dentro de uma camada para inserir o módulo."); return; }
+      const c: Category = { id: uid("c"), title: "Novo módulo", description: "", groupId: gid };
+      el = { id: uid("modulo"), kind: "box", name: c.title, at, parentId: parent, categoryIds: [c.id] };
+      next = { categories: [...data.categories, c] };
+    }
+    commit({ ...next, mapElements: [...els, el] });
+    setSel(el.id); setTool("select");
+  };
+
+  /* --- ponteiro ---------------------------------------------------------------------------- */
+
+  const onDown = (ev: React.PointerEvent) => {
+    if (ev.button !== 0) return;
+    const p = toCanvas(ev);
+    const tgt = ev.target as Element;
+    const handle = tgt.closest("[data-handle]") as HTMLElement | null;
+    const hit = (tgt.closest("[data-hit]") as HTMLElement | null)?.dataset.hit;
+    svgRef.current!.setPointerCapture(ev.pointerId);
+    if (tool === "link") {
+      if (!hit) { setLinkFrom(null); return; }
+      if (!linkFrom) { setLinkFrom(hit); flash("Agora clique na caixa de destino."); return; }
+      if (hit !== linkFrom) {
+        const el: MapElement = { id: uid("conexao"), kind: "link", name: "", sourceId: linkFrom, targetId: hit };
+        commitEls([...els, el]); setSel(el.id);
+      }
+      setLinkFrom(null); setTool("select"); return;
+    }
+    if (tool !== "select") { drag.current = { t: "draw", tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y }; setDrawBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
+    if (handle && sel) {
+      const h = handle.dataset.handle!;
+      if (h === "p0" || h === "p1") { drag.current = { t: "point", id: sel, idx: h === "p0" ? 0 : 1 }; return; }
+      const b = boxOf(M, els, sel); if (b) drag.current = { t: "resize", id: sel, dir: h, start: b, sx: p.x, sy: p.y };
+      return;
+    }
+    if (hit) { setSel(hit); drag.current = { t: "move", id: hit, sx: p.x, sy: p.y, moved: false }; return; }
+    setSel(null);
+    drag.current = { t: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+  };
+
+  const onMove = (ev: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    if (d.t === "pan") { setView((v) => ({ ...v, x: d.vx + ev.clientX - d.sx, y: d.vy + ev.clientY - d.sy })); return; }
+    const p = toCanvas(ev);
+    if (d.t === "draw") { d.x1 = p.x; d.y1 = p.y; setDrawBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
+    if (d.t === "move") {
+      const dx = p.x - d.sx, dy = p.y - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) < 3) return;
+      const el = baseEls.find((e) => e.id === d.id);
+      if (el?.kind === "link") return;
+      d.moved = true; setDraft(moveBy(baseEls, M, d.id, dx, dy)); return;
+    }
+    if (d.t === "resize") {
+      const s = d.start, dx = p.x - d.sx, dy = p.y - d.sy, r = { ...s };
+      if (d.dir.includes("w")) { r.x = s.x + dx; r.w = s.w - dx; }
+      if (d.dir.includes("e")) r.w = s.w + dx;
+      if (d.dir.includes("n")) { r.y = s.y + dy; r.h = s.h - dy; }
+      if (d.dir.includes("s")) r.h = s.h + dy;
+      setDraft(setRect(baseEls, M, d.id, r)); return;
+    }
+    if (d.t === "point") setDraft(setPoint(baseEls, d.id, d.idx, p.x, p.y));
+  };
+
+  const onUp = () => {
+    const d = drag.current; drag.current = null;
+    if (!d) return;
+    if (d.t === "draw") { setDrawBox(null); create(d.tool, d.x0, d.y0, d.x1, d.y1); return; }
+    if (d.t === "move" && !d.moved) { setDraft(null); return; }
+    if (draft && (d.t === "move" || d.t === "resize" || d.t === "point")) {
+      const Mn = buildModel({ ...data, mapElements: draft });
+      commitEls(d.t === "move" ? reparent(draft, Mn, d.id) : draft);
+    }
+  };
+
+  // roda do mouse: zoom no ponto (listener nativo para impedir a rolagem da página)
+  useEffect(() => {
+    const svg = svgRef.current; if (!svg) return;
+    const onWheel = (ev: WheelEvent) => {
+      ev.preventDefault();
+      const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+      const f = Math.exp(-ev.deltaY * 0.0015);
+      setView((v) => { const k = Math.min(6, Math.max(0.1, v.k * f)); return { k, x: px - (px - v.x) * (k / v.k), y: py - (py - v.y) * (k / v.k) }; });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
+  const zoom = (f: number) => {
+    const st = stageRef.current!; const px = st.clientWidth / 2, py = st.clientHeight / 2;
+    setView((v) => { const k = Math.min(6, Math.max(0.15, v.k * f)); return { k, x: px - (px - v.x) * (k / v.k), y: py - (py - v.y) * (k / v.k) }; });
+  };
+
+  /* --- edição do selecionado --------------------------------------------------------------- */
+
+  const patch = (id: string, p: Partial<MapElement>) => commitEls(els.map((e) => (e.id === id ? { ...e, ...p } : e)));
+  const patchStyle = (id: string, p: Partial<MapStyle>) => {
+    const e = els.find((x) => x.id === id); if (!e) return;
+    const st: MapStyle = { ...(e.style || {}), ...p };
+    (Object.keys(st) as (keyof MapStyle)[]).forEach((k) => { if (st[k] === undefined || st[k] === "" || st[k] === false) delete st[k]; });
+    patch(id, { style: Object.keys(st).length ? st : undefined });
+  };
+  const removeSel = (withCadastro: boolean) => {
+    if (!selEl) return;
+    const ids = [selEl.id, ...descendants(els, selEl.id)];
+    let next: Partial<LandscapeData> = { mapElements: removeEls(els, [selEl.id]) };
+    if (withCadastro) {
+      const sub = ids.map((i) => els.find((e) => e.id === i)!).filter(Boolean);
+      const cats = new Set(sub.flatMap((e) => e.categoryIds || []));
+      const groups = new Set(sub.filter((e) => e.kind === "layer" && e.groupId).map((e) => e.groupId!));
+      data.categories.forEach((c) => { if (groups.has(c.groupId)) cats.add(c.id); });
+      const nTools = data.tools.filter((t) => cats.has(t.categoryId)).length;
+      if (!window.confirm(`Excluir do cadastro ${groups.size ? `${groups.size} camada(s), ` : ""}${cats.size} componente(s) e ${nTools} sistema(s)? Use Desfazer para voltar.`)) return;
+      next = { ...next, groups: data.groups.filter((g) => !groups.has(g.id)), categories: data.categories.filter((c) => !cats.has(c.id)), tools: data.tools.filter((t) => !cats.has(t.categoryId)) };
+    }
+    commit(next); setSel(null);
+  };
+  const reorder = (front: boolean) => {
+    if (!selEl) return;
+    const frozen = freeze(els, M, selEl.id);
+    commitEls(front ? bringToFront(frozen, selEl.id) : sendToBack(frozen, selEl.id));
+  };
+
+  // teclado: desfazer/refazer, excluir, setas, Esc
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const t = ev.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable]")) return;
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
+      if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
+      if (ev.key === "Escape") { setTool("select"); setLinkFrom(null); setSel(null); return; }
+      if (!sel) return;
+      if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); removeSel(false); return; }
+      const step = ev.shiftKey ? 10 : 2, arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (arrows[ev.key] && selEl?.kind !== "link") { ev.preventDefault(); commitEls(moveBy(els, M, sel, ...arrows[ev.key])); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /* --- versões ---------------------------------------------------------------------------- */
+
+  const saveVersion = async (comment: string) => {
+    setAskVersion(null);
+    try { const v = await saveMapVersion(comment, els); flash(v.duplicate ? "Nada mudou desde a última versão." : "Versão salva."); }
+    catch { flash("Não foi possível salvar a versão."); }
+  };
+  const openVersions = async () => { try { setVersions(await listMapVersions()); } catch { flash("Não foi possível carregar as versões."); } };
+  const restore = async (v: MapVersionRow) => {
+    if (!window.confirm(`Voltar o desenho para a versão de ${new Date(v.createdAt).toLocaleString("pt-BR")}? O cadastro não muda.`)) return;
+    try { await restoreMapVersion(v.id); await onRefresh(); past.current = []; future.current = []; setVersions(null); setSel(null); flash("Desenho restaurado."); }
+    catch { flash("Não foi possível restaurar."); }
+  };
+
+  /* --- desenho de seleção e áreas de clique -------------------------------------------------- */
+
+  const hits = M.list.filter((n) => n.box).map((n) => (
+    <rect key={n.id} data-hit={n.id} x={n.box!.x} y={n.box!.y} width={n.box!.w} height={n.box!.h} fill="transparent"
+      className={cn(tool === "link" ? "cursor-crosshair" : tool === "select" ? "cursor-move" : "cursor-crosshair", linkFrom === n.id && "outline")}
+      stroke={linkFrom === n.id ? "#6366f1" : "none"} strokeWidth={linkFrom === n.id ? 2 / view.k : 0} />
+  ));
+  const freeHits = els.filter((e) => FREE.has(e.kind)).map((e) => {
+    if (e.kind === "link") {
+      const a = e.sourceId && boxOf(M, els, e.sourceId), b = e.targetId && boxOf(M, els, e.targetId);
+      if (!a || !b) return null;
+      const p = linkPoints(a, b);
+      return <line key={e.id} data-hit={e.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke="transparent" strokeWidth={10 / view.k} className="cursor-pointer" />;
+    }
+    if (e.style?.points) {
+      const [x1, y1, x2, y2] = e.style.points;
+      return <line key={e.id} data-hit={e.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={10 / view.k} className="cursor-move" />;
+    }
+    return e.at ? <rect key={e.id} data-hit={e.id} x={e.at[0]} y={e.at[1]} width={e.at[2]} height={e.at[3]} fill="transparent" className="cursor-move" /> : null;
+  });
+
+  const selection = (() => {
+    if (!selEl) return null;
+    const hs = 7 / view.k, sw = 1.5 / view.k;
+    if (selEl.kind === "link") {
+      const a = selEl.sourceId && boxOf(M, els, selEl.sourceId), b = selEl.targetId && boxOf(M, els, selEl.targetId);
+      if (!a || !b) return null; const p = linkPoints(a, b);
+      return <line x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke="#6366f1" strokeWidth={3 / view.k} strokeOpacity={0.45} pointerEvents="none" />;
+    }
+    if (selEl.style?.points) {
+      const [x1, y1, x2, y2] = selEl.style.points;
+      return <g>{[[x1, y1, "p0"], [x2, y2, "p1"]].map(([x, y, h]) => <circle key={h as string} data-handle={h} cx={x as number} cy={y as number} r={hs / 1.4} fill="#fff" stroke="#6366f1" strokeWidth={sw} className="cursor-pointer" />)}</g>;
+    }
+    const b = boxOf(M, els, selEl.id); if (!b) return null;
+    const pts: [string, number, number, string][] = [
+      ["nw", b.x, b.y, "nwse-resize"], ["n", b.x + b.w / 2, b.y, "ns-resize"], ["ne", b.x + b.w, b.y, "nesw-resize"], ["e", b.x + b.w, b.y + b.h / 2, "ew-resize"],
+      ["se", b.x + b.w, b.y + b.h, "nwse-resize"], ["s", b.x + b.w / 2, b.y + b.h, "ns-resize"], ["sw", b.x, b.y + b.h, "nesw-resize"], ["w", b.x, b.y + b.h / 2, "ew-resize"],
+    ];
+    return (
+      <g>
+        <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="#6366f1" strokeWidth={sw} strokeDasharray={`${4 / view.k} ${3 / view.k}`} pointerEvents="none" />
+        {pts.map(([h, x, y, cur]) => <rect key={h} data-handle={h} x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} rx={1.5 / view.k} fill="#fff" stroke="#6366f1" strokeWidth={sw} style={{ cursor: cur }} />)}
+      </g>
+    );
+  })();
+
+  const preview = drawBox && (() => {
+    const { x0, y0, x1, y1 } = drawBox;
+    if (tool === "line" || tool === "arrow") return <line x1={x0} y1={y0} x2={x1} y2={y1} stroke="#6366f1" strokeWidth={1.5 / view.k} strokeDasharray="4 3" />;
+    return <rect x={Math.min(x0, x1)} y={Math.min(y0, y1)} width={Math.abs(x1 - x0)} height={Math.abs(y1 - y0)} fill="#6366f1" fillOpacity={0.06} stroke="#6366f1" strokeWidth={1.5 / view.k} strokeDasharray="4 3" />;
+  })();
+
+  const hint = linkFrom ? "Clique na caixa de destino (Esc cancela)" : TOOLS.find((t) => t.id === tool)!.hint;
+
+  return (
+    <section className="bg-white border border-indigo-200 rounded-2xl overflow-hidden ring-2 ring-indigo-100" aria-label="Modo desenho">
+      {/* barra de ferramentas */}
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50/60">
+        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 mr-1">Modo desenho</span>
+        <div className="flex flex-wrap gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]" role="toolbar" aria-label="Ferramentas">
+          {TOOLS.map((t, i) => (
+            <React.Fragment key={t.id}>
+              {(i === 1 || i === 5 || i === 10) && <span className="w-px bg-slate-200 mx-0.5" />}
+              <button title={`${t.label} — ${t.hint}`} aria-label={t.label} aria-pressed={tool === t.id}
+                onClick={() => { setTool(t.id); setLinkFrom(null); }}
+                className={cn("h-8 px-2 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-colors",
+                  tool === t.id ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100")}>
+                <t.icon size={14} /><span className="hidden 2xl:inline">{t.label}</span>
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="flex gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]">
+          <IconBtn label="Desfazer (Ctrl+Z)" onClick={undo} disabled={!past.current.length}><Undo2 size={14} /></IconBtn>
+          <IconBtn label="Refazer (Ctrl+Shift+Z)" onClick={redo} disabled={!future.current.length}><Redo2 size={14} /></IconBtn>
+          <IconBtn label="Diminuir zoom" onClick={() => zoom(1 / 1.25)}><ZoomOut size={14} /></IconBtn>
+          <span className="text-[10px] font-bold text-slate-500 w-10 text-center self-center">{Math.round(view.k * 100)}%</span>
+          <IconBtn label="Aumentar zoom" onClick={() => zoom(1.25)}><ZoomIn size={14} /></IconBtn>
+          <IconBtn label="Ajustar à tela" onClick={fit}><Maximize2 size={14} /></IconBtn>
+        </div>
+        <div className="flex gap-1 ml-auto">
+          <div className="relative">
+            <button onClick={() => setAskVersion(askVersion === null ? "" : null)} aria-expanded={askVersion !== null} className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"><Save size={13} /> Salvar versão</button>
+            {askVersion !== null && (
+              <form onSubmit={(e) => { e.preventDefault(); saveVersion(askVersion); }} className="absolute right-0 top-10 z-20 w-72 bg-white border border-slate-200 rounded-xl shadow-xl p-3 space-y-2">
+                <label className="block text-[11px] font-bold text-slate-600">Descrição da versão
+                  <input autoFocus value={askVersion} onChange={(e) => setAskVersion(e.target.value)} placeholder="ex.: antes de reorganizar Resource" className="mt-1 w-full h-8 px-2.5 rounded-lg border border-slate-200 text-[12px]" />
+                </label>
+                <div className="flex justify-end gap-1">
+                  <button type="button" onClick={() => setAskVersion(null)} className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                  <button type="submit" className="h-7 px-3 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700">Salvar</button>
+                </div>
+              </form>
+            )}
+          </div>
+          <button onClick={openVersions} className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"><History size={13} /> Versões</button>
+          <button onClick={onExit} className="h-8 px-3 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-700 flex items-center gap-1"><X size={13} /> Sair do modo desenho</button>
+        </div>
+      </div>
+
+      <div className="flex">
+        {/* canvas */}
+        <div ref={stageRef} className="e2e-canvas relative flex-1 overflow-hidden h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] select-none">
+          <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full touch-none" data-lod="detail" data-level="1"
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+            onDoubleClick={() => document.getElementById("designer-name")?.focus()}>
+            <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+              <rect x={M.root.box!.x} y={M.root.box!.y} width={M.root.box!.w} height={M.root.box!.h} fill="none" stroke="#e2e8f0" strokeDasharray="6 6" pointerEvents="none" />
+              <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: svgHtml }} />
+              <g>{hits}{freeHits}</g>
+              {selection}
+              {preview}
+            </g>
+          </svg>
+          <div className="absolute left-3 bottom-3 max-w-[70%] bg-white/95 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
+            {msg || hint}
+          </div>
+        </div>
+
+        {/* propriedades */}
+        <aside className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] p-4 space-y-4 text-[12px]" aria-label="Propriedades">
+          {!selEl ? <Help /> : (
+            <Properties key={selEl.id} el={selEl} data={data} els={els} M={M}
+              onPatch={(p) => patch(selEl.id, p)} onStyle={(p) => patchStyle(selEl.id, p)}
+              onRename={(name, cadastro) => {
+                const next: Partial<LandscapeData> = { mapElements: els.map((e) => (e.id === selEl.id ? { ...e, name } : e)) };
+                if (cadastro && selEl.kind === "layer" && selEl.groupId) next.groups = data.groups.map((g) => (g.id === selEl.groupId ? { ...g, title: name } : g));
+                if (cadastro && selEl.kind === "box" && selEl.categoryIds?.length === 1) next.categories = data.categories.map((c) => (c.id === selEl.categoryIds![0] ? { ...c, title: name } : c));
+                commit(next);
+              }}
+              onRemove={removeSel} onReorder={reorder} onOpenSystem={onOpenSystem} onAddSystem={onAddSystem}
+              onSelect={(id) => setSel(id)} />
+          )}
+        </aside>
+      </div>
+
+      {versions && (
+        <div className="fixed inset-0 z-[80] bg-slate-900/30 flex items-center justify-center p-4" onClick={() => setVersions(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Versões do desenho">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-[15px] font-extrabold text-slate-800">Versões do desenho</h3>
+              <button onClick={() => setVersions(null)} aria-label="Fechar" className="p-1 rounded-lg hover:bg-slate-100"><X size={16} /></button>
+            </div>
+            <p className="text-[11px] text-slate-500 mb-3">Restaurar volta só o desenho; camadas, componentes e sistemas não mudam.</p>
+            {!versions.length && <p className="text-slate-500 text-sm">Nenhuma versão salva ainda.</p>}
+            <ul className="divide-y divide-slate-100">
+              {versions.map((v) => (
+                <li key={v.id} className="py-2.5 flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12px] font-bold text-slate-800 truncate">{v.comment || "Sem descrição"}</div>
+                    <div className="text-[10.5px] text-slate-500">{new Date(v.createdAt).toLocaleString("pt-BR")} · {v.author || "—"} · {v.elements} elementos</div>
+                  </div>
+                  <button onClick={() => restore(v)} className="h-8 px-3 rounded-lg border border-indigo-200 text-indigo-700 text-[11px] font-bold hover:bg-indigo-50">Restaurar</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};
+
+const IconBtn: React.FC<{ label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }> = ({ label, onClick, disabled, children }) => (
+  <button title={label} aria-label={label} onClick={onClick} disabled={disabled}
+    className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent">{children}</button>
+);
+
+const Help = () => (
+  <div className="space-y-3 text-slate-600">
+    <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400">Como desenhar</h3>
+    <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
+      <li><b>Camada</b>: escolha a ferramenta e arraste no canvas. Ela já entra no cadastro.</li>
+      <li><b>Módulo</b>: clique ou arraste dentro da camada. Vira um componente do cadastro.</li>
+      <li><b>Sistemas</b>: selecione o módulo e use <i>Adicionar sistema</i> aqui ao lado.</li>
+      <li><b>Conexão</b>: clique na origem e depois no destino; dê um rótulo se quiser.</li>
+      <li>Arraste para mover, puxe os quadradinhos para redimensionar. Soltar uma caixa sobre outra camada muda o lugar dela no desenho.</li>
+    </ol>
+    <p className="text-[11px] text-slate-500 leading-relaxed">Atalhos: Ctrl+Z desfaz, Ctrl+Shift+Z refaz, Delete remove do desenho, setas movem (Shift = 10 px), Esc cancela. Tudo grava sozinho; use <b>Salvar versão</b> antes de mudanças grandes.</p>
+  </div>
+);
+
+/* --- painel de propriedades ------------------------------------------------------------------ */
+
+interface PropsPanel {
+  el: MapElement; data: LandscapeData; els: MapElement[]; M: ReturnType<typeof buildModel>;
+  onPatch: (p: Partial<MapElement>) => void; onStyle: (p: Partial<MapStyle>) => void;
+  onRename: (name: string, cadastro: boolean) => void;
+  onRemove: (withCadastro: boolean) => void; onReorder: (front: boolean) => void;
+  onOpenSystem: (id: string) => void; onAddSystem: (categoryId: string) => void; onSelect: (id: string) => void;
+}
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <div className="space-y-2"><h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">{title}</h4>{children}</div>
+);
+const inputCls = "w-full h-8 px-2.5 rounded-lg border border-slate-200 text-[12px] focus:outline-none focus:ring-2 focus:ring-indigo-200";
+
+const ColorRow: React.FC<{ label: string; value?: string; onChange: (v: string | undefined) => void }> = ({ label, value, onChange }) => (
+  <div>
+    <div className="flex items-center justify-between mb-1"><span className="text-[11px] font-bold text-slate-600">{label}</span>
+      {value && <button onClick={() => onChange(undefined)} className="text-[10px] text-indigo-600 hover:underline">padrão</button>}</div>
+    <div className="flex flex-wrap gap-1">
+      {SWATCH.map((c) => (
+        <button key={c} title={c} aria-label={`${label} ${c}`} onClick={() => onChange(c)}
+          className={cn("w-5 h-5 rounded-md border", value === c ? "ring-2 ring-indigo-500 border-white" : "border-slate-200")} style={{ background: c }} />
+      ))}
+      <input type="color" aria-label={`${label}: outra cor`} value={value || "#ffffff"} onChange={(e) => onChange(e.target.value)} className="w-5 h-5 rounded-md border border-slate-200 p-0 bg-transparent cursor-pointer" />
+    </div>
+  </div>
+);
+
+const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, onRename, onRemove, onReorder, onOpenSystem, onAddSystem, onSelect }) => {
+  const [name, setName] = useState(el.name);
+  const st = el.style || {};
+  const linkedGroup = el.kind === "layer" && el.groupId ? data.groups.find((g) => g.id === el.groupId) : undefined;
+  const cats = (el.categoryIds || []).map((id) => data.categories.find((c) => c.id === id)).filter(Boolean) as Category[];
+  const singleCat = el.kind === "box" && cats.length === 1 ? cats[0] : undefined;
+  const syncsCadastro = (linkedGroup && linkedGroup.title === el.name) || (singleCat && singleCat.title === el.name);
+  const [alsoCadastro, setAlsoCadastro] = useState(!!syncsCadastro);
+  const groupOf = (gid: string) => data.groups.find((g) => g.id === gid)?.title || "";
+  const n = M.byId.get(el.id);
+  const commitName = () => { if (name !== el.name) onRename(name, alsoCadastro); };
+  const isLine = !!st.points;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">{KIND_LABEL[el.kind]}</span>
+        <span className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]" title={el.id}>{el.id}</span>
+      </div>
+
+      {el.kind !== "spacer" && (
+        <Section title={el.kind === "link" ? "Rótulo" : el.kind === "text" ? "Texto" : "Nome"}>
+          {el.kind === "text"
+            ? <textarea id="designer-name" value={name} rows={3} onChange={(e) => setName(e.target.value)} onBlur={commitName} className={cn(inputCls, "h-auto py-1.5")} />
+            : <input id="designer-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className={inputCls} placeholder={el.kind === "link" ? "ex.: API REST" : ""} />}
+          {(linkedGroup || singleCat) && (
+            <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={alsoCadastro} onChange={(e) => setAlsoCadastro(e.target.checked)} />
+              Renomear também no cadastro</label>
+          )}
+        </Section>
+      )}
+
+      {(CONTAINERS_UI.has(el.kind) || el.kind === "box" || el.kind === "actor") && (
+        <Section title="Descrição (dica ao passar o mouse)">
+          <textarea defaultValue={el.description || ""} rows={2} onBlur={(e) => e.target.value !== (el.description || "") && onPatch({ description: e.target.value || undefined })} className={cn(inputCls, "h-auto py-1.5")} />
+        </Section>
+      )}
+
+      {el.kind === "layer" && (
+        <Section title="Camada do cadastro">
+          <select value={el.groupId || ""} onChange={(e) => onPatch({ groupId: e.target.value || undefined })} className={inputCls}>
+            <option value="">— identificar pelo nome —</option>
+            {data.groups.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+          </select>
+          <p className="text-[10.5px] text-slate-500">Módulos novos desenhados aqui entram nesta camada do cadastro.</p>
+        </Section>
+      )}
+
+      {(el.kind === "box" || el.kind === "actor") && (
+        <Section title="Componentes e sistemas">
+          {!cats.length && <p className="text-[11px] text-slate-500">Caixa só de desenho (sem componente do cadastro).</p>}
+          {cats.map((c) => {
+            const tools = data.tools.filter((t) => t.categoryId === c.id);
+            return (
+              <div key={c.id} className="border border-slate-200 rounded-xl p-2 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><div className="text-[11.5px] font-bold text-slate-800 truncate">{c.title}</div><div className="text-[10px] text-slate-500 truncate">{groupOf(c.groupId)}</div></div>
+                  <button title="Tirar este componente da caixa (continua no cadastro)" aria-label={`Desligar ${c.title}`} onClick={() => onPatch({ categoryIds: (el.categoryIds || []).filter((x) => x !== c.id) })} className="p-1 rounded hover:bg-slate-100 text-slate-400"><X size={12} /></button>
+                </div>
+                <ul className="space-y-0.5">
+                  {tools.map((t) => <li key={t.id}><button onClick={() => onOpenSystem(t.id)} className="text-[11px] text-indigo-700 hover:underline text-left">{t.name}</button></li>)}
+                  {!tools.length && <li className="text-[10.5px] italic text-slate-400">Nenhum sistema</li>}
+                </ul>
+                <button onClick={() => onAddSystem(c.id)} className="w-full h-7 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700 flex items-center justify-center gap-1"><Plus size={12} /> Adicionar sistema</button>
+              </div>
+            );
+          })}
+          <select value="" onChange={(e) => e.target.value && onPatch({ categoryIds: [...(el.categoryIds || []), e.target.value] })} className={inputCls} aria-label="Mostrar outro componente nesta caixa">
+            <option value="">+ Mostrar outro componente nesta caixa…</option>
+            {data.groups.map((g) => (
+              <optgroup key={g.id} label={g.title}>
+                {data.categories.filter((c) => c.groupId === g.id && !(el.categoryIds || []).includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </Section>
+      )}
+
+      {el.kind === "link" && (
+        <Section title="Conexão">
+          <div className="text-[11px] text-slate-600 space-y-1">
+            <div>De: <button className="text-indigo-700 hover:underline" onClick={() => onSelect(el.sourceId!)}>{els.find((e) => e.id === el.sourceId)?.name || el.sourceId}</button></div>
+            <div>Para: <button className="text-indigo-700 hover:underline" onClick={() => onSelect(el.targetId!)}>{els.find((e) => e.id === el.targetId)?.name || el.targetId}</button></div>
+          </div>
+          <button onClick={() => onPatch({ sourceId: el.targetId, targetId: el.sourceId })} className="h-7 px-2 rounded-lg border border-slate-200 text-[11px] font-bold hover:bg-slate-50 flex items-center gap-1"><Link2 size={12} /> Inverter sentido</button>
+        </Section>
+      )}
+
+      {/* aparência */}
+      {el.kind !== "spacer" && (
+        <Section title="Aparência">
+          {el.kind === "shape" && (
+            <div className="grid grid-cols-4 gap-1">
+              {(["rect", "ellipse", "line", "arrow"] as const).map((s) => (
+                <button key={s} onClick={() => {
+                  if ((s === "line" || s === "arrow") && !st.points && el.at) onStyle({ shape: s, points: [el.at[0], el.at[1] + el.at[3] / 2, el.at[0] + el.at[2], el.at[1] + el.at[3] / 2] });
+                  else if ((s === "rect" || s === "ellipse") && st.points) onStyle({ shape: s, points: undefined });
+                  else onStyle({ shape: s });
+                }} className={cn("h-7 rounded-lg border text-[10.5px] font-bold", (st.shape || "rect") === s ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>
+                  {{ rect: "Retâng.", ellipse: "Elipse", line: "Linha", arrow: "Seta" }[s]}
+                </button>
+              ))}
+            </div>
+          )}
+          {el.kind !== "link" && el.kind !== "text" && !isLine && <ColorRow label="Fundo" value={st.fill} onChange={(v) => onStyle({ fill: v })} />}
+          {el.kind !== "text" && <ColorRow label={el.kind === "link" || isLine ? "Cor da linha" : "Borda"} value={st.stroke} onChange={(v) => onStyle({ stroke: v })} />}
+          {el.kind !== "link" && !isLine && <ColorRow label="Texto" value={st.color} onChange={(v) => onStyle({ color: v })} />}
+          {el.kind !== "text" && (
+            <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={!!st.dashed} onChange={(e) => onStyle({ dashed: e.target.checked })} /> Tracejado</label>
+          )}
+          {(el.kind === "link" || st.shape === "arrow") && (
+            <div className="flex gap-1">
+              {(["end", "both", "none"] as const).map((a) => (
+                <button key={a} onClick={() => onStyle({ arrow: a === "end" ? undefined : a })}
+                  className={cn("flex-1 h-7 rounded-lg border text-[10.5px] font-bold", (st.arrow || "end") === a ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>
+                  {{ end: "→ fim", both: "↔ ambas", none: "— sem" }[a]}
+                </button>
+              ))}
+            </div>
+          )}
+          {el.kind === "text" && (
+            <div className="flex items-center gap-2">
+              <select value={st.size || 10} onChange={(e) => onStyle({ size: Number(e.target.value) === 10 ? undefined : Number(e.target.value) })} className={cn(inputCls, "w-24")} aria-label="Tamanho da fonte">
+                {[7, 8, 9, 10, 12, 14, 16, 20, 24, 32].map((s) => <option key={s} value={s}>{s} pt</option>)}
+              </select>
+              <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={!!st.bold} onChange={(e) => onStyle({ bold: e.target.checked })} /> Negrito</label>
+              <label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={st.align === "center"} onChange={(e) => onStyle({ align: e.target.checked ? "center" : undefined })} /> Centro</label>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {/* posição */}
+      {el.kind !== "link" && !isLine && (
+        <Section title="Posição e tamanho">
+          {el.at || n?.box ? (
+            <div className="grid grid-cols-4 gap-1">
+              {(["X", "Y", "L", "A"] as const).map((lbl, i) => {
+                const cur = el.at ? el.at[i] : [n!.box!.x, n!.box!.y, n!.box!.w, n!.box!.h][i];
+                return (
+                  <label key={lbl} className="text-[10px] font-bold text-slate-500">{lbl}
+                    <input type="number" defaultValue={Math.round(cur)} key={`${lbl}-${Math.round(cur)}`}
+                      onBlur={(e) => {
+                        const v = Number(e.target.value); if (!Number.isFinite(v) || v === Math.round(cur)) return;
+                        const base = el.at || [n!.box!.x, n!.box!.y, n!.box!.w, n!.box!.h];
+                        const at = [...base] as [number, number, number, number]; at[i] = i > 1 ? Math.max(12, v) : v;
+                        onPatch({ at });
+                      }} className={cn(inputCls, "px-1.5 mt-0.5")} />
+                  </label>
+                );
+              })}
+            </div>
+          ) : null}
+          {CONTAINERS_UI.has(el.kind) && (
+            <label className="block text-[11px] font-bold text-slate-600">Colunas internas (caixas sem posição fluem nesta grade)
+              <input type="number" min={1} max={24} defaultValue={el.cols || ""} placeholder="1" onBlur={(e) => onPatch({ cols: Number(e.target.value) || undefined })} className={cn(inputCls, "mt-1")} />
+            </label>
+          )}
+          <div className="flex gap-1">
+            <button onClick={() => onReorder(true)} className="flex-1 h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold hover:bg-slate-50 flex items-center justify-center gap-1"><ArrowUpToLine size={12} /> Frente</button>
+            <button onClick={() => onReorder(false)} className="flex-1 h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold hover:bg-slate-50 flex items-center justify-center gap-1"><ArrowDownToLine size={12} /> Trás</button>
+          </div>
+        </Section>
+      )}
+
+      <Section title="Excluir">
+        <button onClick={() => onRemove(false)} className="w-full h-8 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1"><Trash2 size={12} /> Remover do desenho</button>
+        {(el.kind === "layer" && el.groupId) || cats.length || (CONTAINERS_UI.has(el.kind) && [...descendants(els, el.id)].some((d) => els.find((e) => e.id === d)?.categoryIds?.length)) ? (
+          <button onClick={() => onRemove(true)} className="w-full h-8 rounded-lg border border-rose-200 text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center justify-center gap-1"><Trash2 size={12} /> Excluir também do cadastro</button>
+        ) : null}
+        <p className="text-[10.5px] text-slate-500">"Remover do desenho" mantém componentes e sistemas no cadastro (aparecem nas visões por camada).</p>
+      </Section>
+    </div>
+  );
+};
+
+const CONTAINERS_UI = new Set<MapElementKind>(["zone", "layer", "block"]);

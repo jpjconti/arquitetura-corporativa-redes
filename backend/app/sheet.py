@@ -82,6 +82,10 @@ COLUMNS: list[tuple[str, str, tuple[str, ...]]] = [
     ("map_span", "Map Span", ("Colunas ocupadas",)),
     ("map_rows", "Map Rows", ("Linhas ocupadas",)),
     ("map_comps", "Map Components", ("Componentes no mapa",)),
+    ("map_layer", "Map Layer", ("Camada no mapa",)),
+    ("map_from", "Map From", ("De",)),
+    ("map_to", "Map To", ("Para",)),
+    ("map_style", "Map Style", ("Estilo no mapa",)),
 ]
 MAP_FIELDS = [f for f, _, _ in COLUMNS if f.startswith("map_")]
 IGNORED = {"e2e boxes"}  # colunas de exportações antigas, sem efeito
@@ -108,8 +112,44 @@ def norm_style(v: Any) -> str | None:
 
 MAP_KINDS = {  # código -> sinônimos aceitos
     "zone": ("zona", "moldura"), "layer": ("camada",), "block": ("bloco",),
-    "box": ("caixa", "componente", "capability"), "actor": ("ator", "externo"), "spacer": ("espaco", "vazio"),
+    "box": ("caixa", "componente", "capability", "modulo"), "actor": ("ator", "externo"), "spacer": ("espaco", "vazio"),
+    "text": ("texto", "anotacao"), "shape": ("forma",), "link": ("conexao", "seta", "ligacao"),
 }
+
+
+def parse_style(v: str) -> dict[str, Any] | None:
+    """"fill=#fff; stroke=#334155; shape=ellipse; points=10,20,90,20" → dict."""
+    out: dict[str, Any] = {}
+    for part in re.split(r"\s*;\s*", v or ""):
+        if "=" not in part:
+            continue
+        k, val = (x.strip() for x in part.split("=", 1))
+        if k == "points":
+            nums = [_num(x) for x in val.split(",")]
+            if len(nums) == 4 and all(n is not None for n in nums):
+                out[k] = nums
+        elif k in ("dashed", "bold"):
+            out[k] = val.lower() in ("1", "true", "sim", "yes")
+        elif k == "size":
+            n = _num(val)
+            if n:
+                out[k] = n
+        elif k and val:
+            out[k] = val
+    return out or None
+
+
+def format_style(st: dict[str, Any] | None) -> str:
+    if not st:
+        return ""
+    parts = []
+    for k, v in st.items():
+        if k == "points":
+            v = ",".join(str(int(x) if float(x).is_integer() else x) for x in v)
+        elif isinstance(v, bool):
+            v = "1" if v else "0"
+        parts.append(f"{k}={v}")
+    return "; ".join(parts)
 
 
 def norm_map_kind(v: Any) -> str | None:
@@ -419,12 +459,25 @@ def _map_elements(map_rows: list[tuple[int, dict[str, str]]], cats: list[dict[st
                                 "use \"Camada / Componente\" ou o Component ID.")
             else:
                 warnings.append(f"Linha {line}: componente \"{ref}\" não existe no cadastro.")
-        el = {"id": eid, "parentId": m["map_parent"] or None, "kind": kind, "name": m["map_name"] or eid,
+        gref = m["map_layer"]
+        gid = gref if gref in gtitle else next((g for g, t in gtitle.items() if _key(t) == _key(gref)), None) if gref else None
+        if gref and not gid:
+            warnings.append(f"Linha {line}: camada \"{gref}\" (Map Layer) não existe no cadastro.")
+        if kind == "link" and not (m["map_from"] and m["map_to"]):
+            warnings.append(f"Linha {line}: conexão \"{eid}\" precisa de Map From e Map To.")
+        el = {"id": eid, "parentId": m["map_parent"] or None, "kind": kind,
+              "name": m["map_name"] or ("" if kind in ("link", "shape", "spacer") else eid),
               "description": m["map_desc"] or None, "at": at, "cols": _int(m["map_cols"]),
               "span": _int(m["map_span"]), "rows": _int(m["map_rows"]),
-              "categoryIds": list(dict.fromkeys(refs)) or None}
-        out.append({k: v for k, v in el.items() if v is not None})
+              "categoryIds": list(dict.fromkeys(refs)) or None, "groupId": gid,
+              "sourceId": m["map_from"] or None, "targetId": m["map_to"] or None,
+              "style": parse_style(m["map_style"])}
+        out.append({k: v for k, v in el.items() if v is not None and v != ""} | {"name": el["name"]})
     ids = {e["id"] for e in out}
+    for e in out:
+        if e["kind"] == "link" and (e.get("sourceId") not in ids or e.get("targetId") not in ids):
+            warnings.append(f"Conexão \"{e['id']}\": ponta inexistente ({e.get('sourceId')} → {e.get('targetId')}); ignorada.")
+    out = [e for e in out if e["kind"] != "link" or (e.get("sourceId") in ids and e.get("targetId") in ids)]
     for e in out:
         if e.get("parentId") and e["parentId"] not in ids:
             warnings.append(f"Map ID \"{e['id']}\": pai \"{e['parentId']}\" não existe; fica na raiz.")
@@ -503,7 +556,9 @@ def export(data: dict[str, Any]) -> str:
         mv = {"map_id": e["id"], "map_parent": e.get("parentId"), "map_kind": e.get("kind"), "map_name": e.get("name"),
               "map_desc": e.get("description"), "map_x": at[0], "map_y": at[1], "map_w": at[2], "map_h": at[3],
               "map_cols": e.get("cols"), "map_span": e.get("span"), "map_rows": e.get("rows"),
-              "map_comps": " | ".join(cat_ref.get(c, c) for c in e.get("categoryIds") or [])}
+              "map_comps": " | ".join(cat_ref.get(c, c) for c in e.get("categoryIds") or []),
+              "map_layer": e.get("groupId"), "map_from": e.get("sourceId"), "map_to": e.get("targetId"),
+              "map_style": format_style(e.get("style"))}
         w.writerow([s(mv.get(f)) for f, _, _ in COLUMNS])
     return "﻿" + buf.getvalue()
 

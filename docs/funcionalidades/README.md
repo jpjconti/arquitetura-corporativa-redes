@@ -23,3 +23,4 @@ testes. Para criar uma nova, copie [`_TEMPLATE.md`](./_TEMPLATE.md) com o próxi
 | [FT-16](./FT-16-ia-rag.md) | Assistente RAG e enriquecimento por IA | implementado | RF-090 a RF-092 |
 | [FT-17](./FT-17-ficha-do-sistema.md) | Ficha do sistema e edição pelo mapa | implementado (v2) | RF-120 a RF-122 |
 | [FT-18](./FT-18-nova-arquitetura.md) | Ferramenta genérica e nova arquitetura | implementado (v2) | RF-130, RF-131, RNF-060, RNF-061 |
+| [FT-19](./FT-19-modo-desenho.md) | Modo desenho: editor visual do mapa (admin) | implementado (v2.2) | RF-150 a RF-156 |

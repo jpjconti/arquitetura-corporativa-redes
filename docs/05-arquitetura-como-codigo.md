@@ -103,6 +103,12 @@ de camada passam a ser ignoradas. As linhas de mapa não criam camadas nem compo
 | Map Columns | colunas da grade em que os filhos sem posição fluem |
 | Map Span, Map Rows | colunas e linhas que a caixa ocupa na grade do pai |
 | Map Components | componentes cujos sistemas a caixa mostra, separados por ` \| `: nome, `Camada / Componente` ou Component ID |
+| Map Layer | camada do cadastro que o elemento `layer` desenha (Layer ID ou nome); módulos novos desenhados nela entram nessa camada |
+| Map From, Map To | conexão (`Map Kind` = `link`, aceita conexao/seta): Map ID de origem e de destino |
+| Map Style | `chave=valor; …`: `fill`, `stroke`, `color` (cores), `shape` (`rect`, `ellipse`, `line`, `arrow`), `dashed=1`, `arrow` (`end`, `both`, `none`), `size`, `bold=1`, `align=center`, `points=x1,y1,x2,y2` |
+
+Também há `Map Kind` = `text` (texto livre; o texto vai em Map Name) e `shape` (forma livre). Tudo
+isso normalmente é feito no **Modo desenho** (FT-19); a planilha só registra.
 
 Uma caixa pode mostrar componentes de **qualquer camada** e de **vários componentes** (ex.: a caixa
 "Fixed Controller MCP Domain", desenhada em Automated Resource, mostra FIXED CONTROLLER, cadastrado em

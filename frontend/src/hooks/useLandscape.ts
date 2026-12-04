@@ -382,6 +382,9 @@ export function useLandscape() {
     }));
   };
 
+  /** substitui o documento inteiro (editor do desenho); o salvamento automático grava */
+  const replaceData = (next: LandscapeData) => setData(next);
+
   const importData = (json: string) => {
     try {
       const parsed = JSON.parse(json);
@@ -430,6 +433,7 @@ export function useLandscape() {
 
   return {
     data,
+    replaceData,
     isLoaded,
     isSyncing,
     dbError,

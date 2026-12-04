@@ -23,6 +23,9 @@ para as chamadas). Perfis: **L** leitura, **E** editor, **A** admin; "—" = pú
 | `GET /export/backup` | L | backup JSON completo (cadastro, casos de uso, configurações, imagens embutidas) |
 | `POST /import/csv/preview` | E | corpo `text/plain` com a planilha → `{layers, components, systems, tags, report}`; `report`: `rows`, `accentsFixed`, `accentsUnresolved`, `duplicates[{line, layer, component, system}]`, `unknownColumns`, `warnings`, `removed{groups, categories, tools, tags}`; 422 se não for a planilha |
 | `POST /import/csv` | E | mesmo corpo; substitui camadas, componentes, sistemas e tags numa transação (mantém projeto, casos de uso e cores das tags) → `{revision, counts, dropped}` |
+| `GET /map/versions` | A | versões salvas do desenho (até 50, mais recente primeiro) |
+| `POST /map/versions` | A | `{comment, elements?}` → guarda o desenho (o da tela, se vier `elements`); igual à última → `duplicate: true` |
+| `POST /map/versions/{id}/restore` | A | volta o desenho para a versão; o cadastro não muda |
 | `POST /admin/reset` | A | `{"confirm": "APAGAR TUDO"}` → apaga cadastro, casos de uso, imagens e configurações (usuários ficam); 400 sem a frase |
 | `GET /ai/status` | L | `{gemini, openai}` configurados |
 | `POST /rag/chat` | L | `{message, history[]}` → `{response, strategy}` |
@@ -37,6 +40,9 @@ Campos novos do `LandscapeData` na v2: `groups[]` — `zone`, `style` (`layer`/`
 (`in_use`/`deploying`/`planned`/`retiring`/`retired`), `docsLinks[]`, `vendor`; `settings` — `environmentLabel`,
 `teamName`, `guidelines`, `contactInfo`. Na v2.1: `mapElements[]` — `id`, `parentId`, `kind`, `name`,
 `description`, `at` (`[x,y,w,h]`), `cols`, `span`, `rows`, `categoryIds[]`. Um `PUT` sem a chave
-`mapElements` mantém o desenho (só tira dele categorias excluídas).
+`mapElements` mantém o desenho (só tira dele categorias excluídas). Na v2.2: `mapElements[]` ganha
+`kind` `text`/`shape`/`link`, `groupId`, `sourceId`, `targetId` e `style` (`fill`, `stroke`, `color`,
+`shape`, `dashed`, `arrow`, `size`, `bold`, `align`, `points`). **Só o admin altera o desenho:** num
+`PUT` de editor, `mapElements` é ignorado.
 
 Erros seguem `{"detail": "mensagem"}` ou `{"detail": {"message": "...", "revision": N}}` (409).

@@ -181,3 +181,52 @@ def test_exact_map_roundtrip_and_persistence(editor):
     assert editor.put(f"/api/landscape?baseRevision={data['revision']}", json=data).status_code == 200
     after = {e["id"]: e for e in editor.get("/api/landscape").json()["mapElements"]}
     assert len(after) == 7 and after["fixed-ctl"]["categoryIds"] == ["c_fc"]
+
+
+DESIGN = (EXACT + (
+    ",,,,lbl,,texto,Nota livre,40,40,120,20,,,,,,,,color=#334155; size=12; bold=1\n"
+    ",,,,seta,,forma,,40,70,200,10,,,,,,,,\"shape=arrow; points=40,75,240,75; stroke=#6366f1\"\n"
+    ",,,,lk1,,conexao,consulta,,,,,,,,,,res,ext,dashed=1; arrow=both\n"
+    ",,,,lk2,,conexao,,,,,,,,,,,res,sumiu,\n"
+)).replace("Map Components\n", "Map Components,Map Layer,Map From,Map To,Map Style\n", 1)
+
+
+def test_design_rows_text_shape_links_and_style(admin):
+    data, report = sheet.parse(DESIGN)
+    els = {e["id"]: e for e in data["mapElements"]}
+    assert els["lbl"]["kind"] == "text" and els["lbl"]["style"] == {"color": "#334155", "size": 12, "bold": True}
+    assert els["seta"]["style"]["points"] == [40, 75, 240, 75]
+    assert els["lk1"] == {"id": "lk1", "kind": "link", "name": "consulta", "sourceId": "res", "targetId": "ext",
+                          "style": {"dashed": True, "arrow": "both"}}
+    assert "lk2" not in els and any("sumiu" in w for w in report["warnings"])
+    assert admin.post("/api/import/csv", content=DESIGN.encode(), headers=HDR).status_code == 200
+    out = admin.get("/api/export/csv").content.decode("utf-8-sig")
+    assert "dashed=1" in out and "points=40,75,240,75" in out
+    again, _ = sheet.parse(out)
+    assert {e["id"]: e for e in again["mapElements"]}["lk1"] == els["lk1"]
+
+
+def test_only_admin_changes_drawing_and_versions_restore(client):
+    from tests.conftest import login
+    admin = login(client, "admin")
+    assert admin.post("/api/import/csv", content=EXACT.encode(), headers=HDR).status_code == 200
+    v1 = admin.post("/api/map/versions", json={"comment": "antes"}).json()
+    assert admin.post("/api/map/versions", json={"comment": "igual"}).json()["duplicate"] is True
+    data = admin.get("/api/landscape").json()
+    data["mapElements"] = [e for e in data["mapElements"] if e["id"] != "ext" and e.get("parentId") != "ext"]
+    data["mapElements"].append({"id": "nota", "kind": "text", "name": "Oi", "at": [1, 2, 30, 10],
+                                "style": {"color": "#111", "evil": "x"}, "groupId": "g_resource"})
+    assert admin.put(f"/api/landscape?baseRevision={data['revision']}", json=data).status_code == 200
+    els = {e["id"]: e for e in admin.get("/api/landscape").json()["mapElements"]}
+    assert "ext" not in els and els["nota"]["style"] == {"color": "#111"}
+    ed = login(client, "editor")
+    cur = ed.get("/api/landscape").json()
+    cur["mapElements"] = []
+    assert ed.put(f"/api/landscape?baseRevision={cur['revision']}", json=cur).status_code == 200
+    assert len(ed.get("/api/landscape").json()["mapElements"]) == len(els)  # editor não apaga o desenho
+    assert ed.get("/api/map/versions").status_code == 403
+    admin = login(client, "admin")
+    assert [v["comment"] for v in admin.get("/api/map/versions").json()] == ["antes"]
+    assert admin.post(f"/api/map/versions/{v1['id']}/restore").status_code == 200
+    els = {e["id"] for e in admin.get("/api/landscape").json()["mapElements"]}
+    assert "ext" in els and "nota" not in els

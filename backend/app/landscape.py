@@ -121,6 +121,7 @@ def assemble(db: Session) -> dict[str, Any]:
             _clean({
                 "id": e.id, "parentId": e.parent_id, "kind": e.kind, "name": e.name, "description": e.description,
                 "at": e.at, "cols": e.cols, "span": e.span, "rows": e.rows, "categoryIds": e.category_ids or None,
+                "groupId": e.group_id, "sourceId": e.source_id, "targetId": e.target_id, "style": e.style or None,
             })
             for e in elements
         ],
@@ -138,7 +139,32 @@ def _at(v: Any) -> list[float] | None:
     return [int(x) if x.is_integer() else x for x in out] if out[2] > 0 and out[3] > 0 else None
 
 
-def _sync_map(db: Session, elements: list[dict[str, Any]], seen_cats: set[str]) -> int:
+STYLE_KEYS = {"fill", "stroke", "color", "shape", "dashed", "arrow", "size", "bold", "points", "align"}
+
+
+def clean_style(v: Any) -> dict[str, Any] | None:
+    """Estilo do elemento: só chaves conhecidas, valores curtos (cores, forma, fonte, pontos)."""
+    if not isinstance(v, dict):
+        return None
+    out: dict[str, Any] = {}
+    for k, val in v.items():
+        if k not in STYLE_KEYS or val in (None, "", False):
+            continue
+        if k == "points":
+            if isinstance(val, (list, tuple)) and len(val) == 4:
+                try:
+                    out[k] = [float(x) for x in val]
+                except (TypeError, ValueError):
+                    pass
+        elif isinstance(val, (bool, int, float)):
+            out[k] = val
+        else:
+            out[k] = str(val)[:40]
+    return out or None
+
+
+def _sync_map(db: Session, elements: list[dict[str, Any]], seen_cats: set[str],
+              seen_groups: set[str] | None = None) -> int:
     """Substitui o desenho exato do mapa (RF-140). Categorias inexistentes saem das caixas."""
     db.execute(delete(MapElement))
     ids: set[str] = set()
@@ -155,10 +181,15 @@ def _sync_map(db: Session, elements: list[dict[str, Any]], seen_cats: set[str]) 
             description=e.get("description") or None, at=_at(e.get("at")),
             cols=_pos_int(e.get("cols")), span=_pos_int(e.get("span")), rows=_pos_int(e.get("rows")),
             category_ids=list(dict.fromkeys(cats)) or None,
+            group_id=(_str(e.get("groupId")).strip() or None) if seen_groups is None or _str(e.get("groupId")) in seen_groups else None,
+            source_id=_str(e.get("sourceId")).strip()[:64] or None, target_id=_str(e.get("targetId")).strip()[:64] or None,
+            style=clean_style(e.get("style")),
         ))
     for row in rows:  # pai inexistente -> elemento vai para a raiz
         if row.parent_id and row.parent_id not in ids:
             row.parent_id = None
+    # conexão sem as duas pontas não existe
+    rows = [row for row in rows if row.kind != "link" or (row.source_id in ids and row.target_id in ids)]
     db.add_all(rows)
     return len(rows)
 
@@ -322,12 +353,14 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
 
     # Desenho exato do mapa: só muda quando o documento traz a chave (clientes antigos não apagam)
     if "mapElements" in payload:
-        map_count = _sync_map(db, list(payload.get("mapElements") or []), seen_cats)
+        map_count = _sync_map(db, list(payload.get("mapElements") or []), seen_cats, seen_groups)
     else:
         kept = db.scalars(select(MapElement)).all()
         for row in kept:
             if row.category_ids and any(c not in seen_cats for c in row.category_ids):
                 row.category_ids = [c for c in row.category_ids if c in seen_cats] or None
+            if row.group_id and row.group_id not in seen_groups:
+                row.group_id = None
         map_count = len(kept)
 
     settings_row.revision += 1

@@ -158,6 +158,7 @@ export default function App() {
     isLoaded,
     isSyncing,
     refreshData,
+    replaceData,
     dbError,
     isLocalFallback,
     setImageDataUrl,
@@ -1454,6 +1455,9 @@ export default function App() {
                     onUpdateSettings={updateSettings}
                     onOpenSystem={(id) => setSelectedToolId(id)}
                     onAddSystem={(categoryId) => setNewSystemIn(categoryId)}
+                    canDesign={isAdmin()}
+                    onDesignChange={replaceData}
+                    onRefresh={refreshData}
                   />
                 ) : (
                   <div className="max-w-[1400px] mx-auto space-y-6">

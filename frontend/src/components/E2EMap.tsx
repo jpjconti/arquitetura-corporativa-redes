@@ -26,10 +26,12 @@ interface Props {
   onSelectComponent?: (categoryId: string | null) => void;
   /** sobreposto ao canvas, no canto inferior direito (ex.: ações de edição) */
   overlay?: React.ReactNode;
+  /** botões extras no cabeçalho (ex.: Modo desenho, só admin) */
+  actions?: React.ReactNode;
 }
 
 /** Mapa navegável desenhado a partir do cadastro (RF-113). Sem cadastro, mostra como começar. */
-export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, overlay }) => {
+export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, overlay, actions }) => {
   const stageRef = React.useRef<HTMLDivElement>(null);
   const svgRef = React.useRef<SVGSVGElement>(null);
   const vpRef = React.useRef<SVGGElement>(null);
@@ -110,6 +112,7 @@ export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, ove
               </button>
             ))}
           </div>
+          {actions}
         </div>
       </div>
 

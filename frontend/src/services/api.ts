@@ -116,3 +116,11 @@ export const updateUser = (id: number, patch: Partial<{ name: string; role: stri
 
 /* --- Nova arquitetura (RF-130, admin) ------------------------------------------------------- */
 export const resetArchitecture = () => api<{ ok: boolean }>("/api/admin/reset", { method: "POST", json: { confirm: "APAGAR TUDO" } });
+
+/* --- Versões do desenho do mapa (admin, RF-155) ----------------------------------------- */
+
+export interface MapVersionRow { id: number; comment: string; author: string | null; createdAt: string; elements: number; duplicate?: boolean }
+export const listMapVersions = () => api<MapVersionRow[]>("/api/map/versions");
+export const saveMapVersion = (comment: string, elements?: unknown[]) =>
+  api<MapVersionRow>("/api/map/versions", { method: "POST", json: elements ? { comment, elements } : { comment } });
+export const restoreMapVersion = (id: number) => api<{ restored: number; revision: number }>(`/api/map/versions/${id}/restore`, { method: "POST" });

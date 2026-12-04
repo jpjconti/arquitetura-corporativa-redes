@@ -3,6 +3,21 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.2 — 04/12/2026
+
+### Adicionado
+- **Modo desenho** (FT-19, RF-150 a RF-156), só administrador, no próprio mapa: ferramentas para
+  camada, módulo, bloco, moldura, texto, retângulo, elipse, linha, seta e conexão; mover, redimensionar,
+  aninhar; nomes, descrições e cores (fundo, borda, texto); desfazer/refazer e atalhos.
+  Camada desenhada entra no cadastro; módulo desenhado vira componente; sistemas pelo painel do módulo.
+- **Conexões** entre caixas, com rótulo, cor, tracejado e pontas, visíveis no mapa para todos.
+- **Versões do desenho** (`/api/map/versions`): automática ao abrir, manual com descrição, restaurar.
+- Planilha: colunas `Map Layer`, `Map From`, `Map To`, `Map Style`; `Map Kind` `text`, `shape`, `link`.
+- Migração `0004`.
+
+### Alterado
+- `PUT /api/landscape` de editor não altera o desenho (só admin).
+
 ## 2.1 — 04/12/2026
 
 Correção pedida pelo time: o desenho da arquitetura Cross Domain **não pode mudar**.

@@ -6,6 +6,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
+  PenTool,
   Calendar, 
   Layers, 
   Boxes, 
@@ -31,6 +32,7 @@ import { MermaidViewer } from "./MermaidViewer";
 import { C4DiagramBuilder } from "./C4DiagramBuilder";
 import { C4DiagramRenderer } from "./C4DiagramRenderer";
 import { E2EMap } from "./E2EMap";
+import { MapDesigner } from "./MapDesigner";
 import { cn } from "../lib/utils";
 
 interface E2EArchitectureViewProps {
@@ -44,6 +46,10 @@ interface E2EArchitectureViewProps {
   onOpenSystem?: (toolId: string) => void;
   /** editor/admin: adicionar sistema no componente selecionado */
   onAddSystem?: (categoryId: string) => void;
+  /** editor do desenho (RF-150), só administrador */
+  canDesign?: boolean;
+  onDesignChange?: (next: LandscapeData) => void;
+  onRefresh?: () => Promise<void>;
 }
 
 export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
@@ -55,6 +61,9 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
   onUpdateSettings,
   onOpenSystem,
   onAddSystem,
+  canDesign,
+  onDesignChange,
+  onRefresh,
 }) => {
   const [selectedComponent, setSelectedComponent] = React.useState<string | null>(null);
   const selectedCat = data.categories.find((c) => c.id === selectedComponent);
@@ -62,6 +71,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
   const [imageError, setImageError] = React.useState(false);
   const [isC4BuilderOpen, setIsC4BuilderOpen] = React.useState(false);
   const [showLegacy, setShowLegacy] = React.useState(false);
+  const [designing, setDesigning] = React.useState(false);
   
   const parsedDiagram = React.useMemo(() => {
     if (e2eDiagramJson) {
@@ -330,8 +340,19 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Mapa E2E como código (modo Auto) */}
+      {/* 2. Mapa (modo Auto) ou Modo desenho (admin) */}
+      {designing && onDesignChange ? (
+        <MapDesigner data={data} onChange={onDesignChange} onExit={() => setDesigning(false)}
+          onOpenSystem={(id) => onOpenSystem?.(id)} onAddSystem={(id) => onAddSystem?.(id)}
+          onRefresh={onRefresh || (async () => undefined)} />
+      ) : (
       <E2EMap
+        actions={canDesign && onDesignChange ? (
+          <button onClick={() => setDesigning(true)} title="Desenhar camadas, módulos, sistemas, textos e conexões"
+            className="h-[38px] px-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-extrabold flex items-center gap-1.5 whitespace-nowrap">
+            <PenTool size={14} /> Modo desenho
+          </button>
+        ) : null}
         data={data}
         onSystem={onOpenSystem}
         onSelectComponent={setSelectedComponent}
@@ -342,6 +363,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
           </button>
         ) : null}
       />
+      )}
 
       {/* 3. Diagrama legado (imagem / Mermaid / C4 builder), mantido para consulta */}
       <details className="group" open={showLegacy} onToggle={(e) => setShowLegacy((e.target as HTMLDetailsElement).open)}>

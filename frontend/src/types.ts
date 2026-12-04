@@ -99,7 +99,25 @@ export interface LandscapeSettings {
 }
 
 /** Elemento do desenho exato do mapa (RF-140). Com `at`, posição exata no canvas; sem, flui na grade do pai. */
-export type MapElementKind = 'zone' | 'layer' | 'block' | 'box' | 'actor' | 'spacer';
+export type MapElementKind = 'zone' | 'layer' | 'block' | 'box' | 'actor' | 'spacer' | 'text' | 'shape' | 'link';
+/** Estilo de um elemento do desenho (RF-150). */
+export interface MapStyle {
+  fill?: string;
+  stroke?: string;
+  /** cor do texto */
+  color?: string;
+  /** formas livres */
+  shape?: 'rect' | 'ellipse' | 'line' | 'arrow';
+  dashed?: boolean;
+  /** conexões e setas: ponta em 'end' (padrão), 'both' ou 'none' */
+  arrow?: 'end' | 'both' | 'none';
+  /** tamanho da fonte (textos livres) */
+  size?: number;
+  bold?: boolean;
+  align?: 'start' | 'center';
+  /** linha/seta livre: x1, y1, x2, y2 no canvas */
+  points?: [number, number, number, number];
+}
 export interface MapElement {
   id: string;
   parentId?: string;
@@ -112,6 +130,12 @@ export interface MapElement {
   rows?: number;
   /** categorias (componentes do cadastro) cujos sistemas aparecem na caixa */
   categoryIds?: string[];
+  /** camada do cadastro que este elemento desenha (kind 'layer') */
+  groupId?: string;
+  /** conexão (kind 'link'): elementos de origem e destino */
+  sourceId?: string;
+  targetId?: string;
+  style?: MapStyle;
 }
 
 export interface LandscapeData {

@@ -18,7 +18,7 @@
  *   Em "auto" o nível segue o zoom.
  */
 
-import type { Group, LandscapeData, MapElement } from "../types";
+import type { Group, LandscapeData, MapElement, MapStyle } from "../types";
 
 export type Kind = "root" | "zone" | "layer" | "block" | "capability" | "actor";
 export type LevelMode = "auto" | 0 | 1 | 2;
@@ -32,12 +32,16 @@ export interface MapNode {
   systems: Sys[]; vertical?: boolean; spine?: boolean;
   /** camada no estilo "barra" (título girado à esquerda) ou "externo" (caixas escuras) */
   bar?: boolean; ext?: boolean; groupId?: string; categoryId?: string; categoryIds?: string[];
+  /** cores escolhidas no editor do desenho (RF-150) */
+  style?: MapStyle;
   chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys }[] } | null;
   stats: { caps: number; sys: number; gaps: number };
   el?: SVGGElement; _o?: boolean;
 }
 export interface Model {
   title: string; root: MapNode; byId: Map<string, MapNode>; list: MapNode[]; caps: MapNode[];
+  /** textos, formas livres e conexões do desenho exato (fora da árvore de níveis) */
+  extras: MapElement[];
 }
 
 const HEAD: Record<string, number> = { root: 0, zone: 20, layer: 24, block: 14 };
@@ -129,7 +133,11 @@ export function buildModel(data: LandscapeData, title = "Arquitetura"): Model {
     const tags = (t.tagIds || []).map((id) => tagName.get(id)).filter(Boolean) as string[];
     (sys.get(t.categoryId) || sys.set(t.categoryId, []).get(t.categoryId)!).push({ name: t.name.trim(), tags, tagIds: t.tagIds || [], toolId: t.id });
   }
-  if (data.mapElements?.length) return finish(exactTree(data.mapElements, sys, title), title, true);
+  if (data.mapElements?.length) {
+    const M = finish(exactTree(data.mapElements, sys, title), title, true);
+    M.extras = data.mapElements.filter((e) => FREE.has(e.kind));
+    return M;
+  }
 
   // 1) cada camada vira um nó com a sua grade interna e uma altura natural (se gridH não vier)
   type Placed = { g: Group; node: MapNode; row: number; col: number; w: number; h: number };
@@ -205,7 +213,8 @@ export function buildModel(data: LandscapeData, title = "Arquitetura"): Model {
 function exactTree(els: MapElement[], sys: Map<string, Sys[]>, title: string): MapNode {
   const root = blank({ id: "e2e", name: title, kind: "root", children: [], depth: 0 });
   const nodes = new Map<string, MapNode>();
-  for (const e of els) {
+  const tree = els.filter((e) => !FREE.has(e.kind));
+  for (const e of tree) {
     const kind = e.kind === "box" ? "capability" : e.kind === "spacer" ? "capability" : e.kind;
     const seen = new Set<string>(), systems: Sys[] = [];
     (e.categoryIds || []).forEach((c) => (sys.get(c) || []).forEach((s) => { if (!seen.has(s.toolId)) { seen.add(s.toolId); systems.push(s); } }));
@@ -213,21 +222,28 @@ function exactTree(els: MapElement[], sys: Map<string, Sys[]>, title: string): M
       id: e.id, name: e.name || e.id, desc: e.description, kind: kind as Kind, at: e.at ? [...e.at] : undefined,
       grid: e.cols ? { cols: e.cols } : undefined, span: e.span, rows: e.rows, spacer: e.kind === "spacer",
       children: e.kind === "box" || e.kind === "actor" || e.kind === "spacer" ? undefined : [],
-      systems, categoryIds: e.categoryIds, categoryId: e.categoryIds?.[0],
+      systems, categoryIds: e.categoryIds, categoryId: e.categoryIds?.[0], groupId: e.groupId, style: e.style,
     }));
   }
-  for (const e of els) {
+  for (const e of tree) {
     const n = nodes.get(e.id)!, p = e.parentId ? nodes.get(e.parentId) : undefined;
     ((p && p.children) || root.children!).push(n);
   }
   // canvas: até a borda mais distante, com a mesma margem do elemento mais à esquerda
   const top = root.children!.filter((n) => n.at);
   const m = Math.max(0, Math.min(...top.map((n) => n.at![0]), 12));
-  const w = Math.max(...top.map((n) => n.at![0] + n.at![2]), 400) + m;
-  const h = Math.max(...top.map((n) => n.at![1] + n.at![3]), 300) + m;
+  let w = Math.max(...top.map((n) => n.at![0] + n.at![2]), 400) + m;
+  let h = Math.max(...top.map((n) => n.at![1] + n.at![3]), 300) + m;
+  // textos e formas também contam para o tamanho do canvas
+  for (const e of els) if (FREE.has(e.kind) && e.at) {
+    w = Math.max(w, e.at[0] + e.at[2] + m); h = Math.max(h, e.at[1] + e.at[3] + m);
+  }
   root.box = { x: 0, y: 0, w, h };
   return root;
 }
+
+/** elementos livres: desenhados por cima, sem entrar nos níveis 0/1/2 */
+export const FREE = new Set(["text", "shape", "link"]);
 
 function finish(root: MapNode, title: string, exact: boolean): Model {
   // 5) índices, layout interno e estatísticas
@@ -247,13 +263,13 @@ function finish(root: MapNode, title: string, exact: boolean): Model {
   for (let i = caps.length - 1; i >= 0; i--) if (!drawn(caps[i])) caps.splice(i, 1);
   const prune = (n: MapNode) => { if (n.children) { n.children = n.children.filter((c) => c.spacer || drawn(c)); n.children.forEach(prune); } };
   prune(root);
-  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at; c.chip = chipLayout(c); });
+  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at && !!c.vertical; /* barramento vertical com posição própria */ c.chip = chipLayout(c); });
   [root, ...list].forEach((n) => {
     const cs = subtree(n).filter((x) => x.kind === "capability" || x.kind === "actor");
     const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.toolId)));
     n.stats = { caps: cs.length, sys: names.size, gaps: cs.filter((c) => !c.systems.length).length };
   });
-  return { title, root, byId, list, caps };
+  return { title, root, byId, list, caps, extras: [] };
 }
 
 function layout(n: MapNode) {
@@ -362,9 +378,18 @@ function tip(n: MapNode) {
   return `<title>${esc(lines.join("\n"))}</title>`;
 }
 
-function drawNode(n: MapNode) {
+/** cores do editor: preenchimento e borda no retângulo; cor do texto via --fc */
+const rectStyle = (st?: MapStyle) => st && (st.fill || st.stroke || st.dashed)
+  ? ` style="${st.fill ? `fill:${esc(st.fill)};` : ""}${st.stroke ? `stroke:${esc(st.stroke)};` : ""}${st.dashed ? "stroke-dasharray:4 3;" : ""}"` : "";
+const colorAttr = (st?: MapStyle) => (st?.color ? ` style="--fc:${esc(st.color)}"` : "");
+const withColor = (html: string, st?: MapStyle) =>
+  st?.color ? html.replace(/^<g class="([^"]*)"/, `<g class="$1 cst"${colorAttr(st)}`) : html;
+
+function drawNode(n: MapNode) { return withColor(drawNodeBase(n), n.style); }
+
+function drawNodeBase(n: MapNode) {
   const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? 3 : n.kind === "block" ? 4 : 8;
-  const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
+  const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"${rectStyle(n.style)}/>`;
   if (n.kind === "zone") {
     // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
     const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.at));
@@ -404,6 +429,80 @@ function drawNode(n: MapNode) {
   return `<g class="${cls}${n.systems.length ? "" : " none"}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${emp}${n.spine ? overviewBlock(n, n.name, "", true) : ""}</g>`;
 }
 
+/* --- Elementos livres: textos, formas e conexões (RF-150) --------------------------------- */
+
+export const boxOfElement = (M: Model, id: string): Box | undefined => {
+  const n = M.byId.get(id); if (n?.box) return n.box;
+  const e = M.extras.find((x) => x.id === id);
+  return e?.at ? { x: e.at[0], y: e.at[1], w: e.at[2], h: e.at[3] } : undefined;
+};
+
+/** ponto na borda do retângulo `b` na direção de (tx, ty) */
+export function edgePoint(b: Box, tx: number, ty: number) {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = tx - cx, dy = ty - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const sx = dx ? (b.w / 2) / Math.abs(dx) : Infinity, sy = dy ? (b.h / 2) / Math.abs(dy) : Infinity, k = Math.min(sx, sy);
+  return { x: cx + dx * k, y: cy + dy * k };
+}
+
+export function linkPoints(a: Box, b: Box) {
+  const p1 = edgePoint(a, b.x + b.w / 2, b.y + b.h / 2), p2 = edgePoint(b, a.x + a.w / 2, a.y + a.h / 2);
+  return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
+}
+
+const markerId = (c: string) => "ah-" + c.replace(/[^a-z0-9]/gi, "");
+export function markerDefs(colors: string[]) {
+  return `<defs>${[...new Set(colors)].map((c) => `<marker id="${markerId(c)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${esc(c)}"/></marker>`).join("")}</defs>`;
+}
+const LINK_C = "#64748b", SHAPE_C = "#94a3b8", TEXT_C = "#334155";
+
+export function drawLine(x1: number, y1: number, x2: number, y2: number, st: MapStyle | undefined, arrowDefault: "end" | "none", cls = "") {
+  const c = st?.stroke || LINK_C, ar = st?.arrow || arrowDefault;
+  const m = `marker-end="url(#${markerId(c)})"`, ms = ar === "both" ? ` marker-start="url(#${markerId(c)})"` : "";
+  return `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${esc(c)}" stroke-width="1.3"${st?.dashed ? ' stroke-dasharray="4 3"' : ""}${ar === "none" ? "" : " " + m + ms}/>`;
+}
+
+export function drawFree(M: Model, e: MapElement): string {
+  const st = e.style;
+  if (e.kind === "link") {
+    const a = e.sourceId && boxOfElement(M, e.sourceId), b = e.targetId && boxOfElement(M, e.targetId);
+    if (!a || !b) return "";
+    const p = linkPoints(a, b), mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2;
+    const lbl = e.name ? (() => { const w = Math.min(160, e.name.length * 3.9 + 10); return `<rect class="lkb" x="${mx - w / 2}" y="${my - 6}" width="${w}" height="12" rx="6"/><text class="lkt" x="${mx}" y="${my + 2.4}" font-size="6.6" text-anchor="middle">${esc(fit(e.name, w - 6, 6.6))}</text>`; })() : "";
+    return `<g class="lk" data-el="${esc(e.id)}">${drawLine(p.x1, p.y1, p.x2, p.y2, st, "end")}${lbl}</g>`;
+  }
+  if (!e.at) return "";
+  const [x, y, w, h] = e.at;
+  if (e.kind === "text") {
+    const fs = st?.size || 10, lines = (e.name || "").split("\n");
+    const anchor = st?.align === "center" ? "middle" : "start", tx = anchor === "middle" ? x + w / 2 : x;
+    return `<g class="ftx" data-el="${esc(e.id)}"><text x="${tx}" y="${y + fs}" font-size="${fs}" fill="${esc(st?.color || TEXT_C)}" font-weight="${st?.bold ? 800 : 500}" text-anchor="${anchor}">${lines.map((l, i) => `<tspan x="${tx}" dy="${i ? fs * 1.25 : 0}">${esc(l)}</tspan>`).join("")}</text></g>`;
+  }
+  const sh = st?.shape || "rect";
+  if (sh === "line" || sh === "arrow") {
+    const [x1, y1, x2, y2] = st?.points || [x, y + h / 2, x + w, y + h / 2];
+    return `<g class="fsh" data-el="${esc(e.id)}">${drawLine(x1, y1, x2, y2, { stroke: SHAPE_C, ...st }, sh === "arrow" ? "end" : "none")}</g>`;
+  }
+  const fill = st?.fill || "none", stroke = st?.stroke || SHAPE_C, dash = st?.dashed ? ' stroke-dasharray="4 3"' : "";
+  const shape = sh === "ellipse"
+    ? `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="1.2"${dash}/>`
+    : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${esc(fill)}" stroke="${esc(stroke)}" stroke-width="1.2"${dash}/>`;
+  const label = e.name ? textLines(wrap(e.name, w - 8, h - 6, 9, 5).lines, x + w / 2, y + h / 2, wrap(e.name, w - 8, h - 6, 9, 5).fs, "") : "";
+  return `<g class="fsh"${colorAttr(st)}>${shape}${label ? label.replace("<text", `<text fill="${esc(st?.color || TEXT_C)}"`) : ""}</g>`;
+}
+
+export function extraColors(M: Model) {
+  return [LINK_C, SHAPE_C, ...M.extras.map((e) => e.style?.stroke).filter(Boolean) as string[]];
+}
+
+/** SVG estático do desenho (editor): mesmos desenhos do mapa, sem zoom semântico */
+export function renderStatic(M: Model): string {
+  computeTypography(M);
+  return M.list.map(drawNode).join("") + (M.extras.length
+    ? `${markerDefs(extraColors(M))}${M.extras.filter((e) => e.kind !== "link").map((e) => drawFree(M, e)).join("")}${M.extras.filter((e) => e.kind === "link").map((e) => drawFree(M, e)).join("")}`
+    : "");
+}
+
 /* --- Controlador ------------------------------------------------------------------------- */
 
 export interface EngineEvents {
@@ -439,7 +538,10 @@ export class MapEngine {
   setModel(M: Model, keepView = false) {
     this.M = M;
     computeTypography(M);
-    this.vp.innerHTML = M.list.map(drawNode).join("");
+    const extras = M.extras.length
+      ? `${markerDefs(extraColors(M))}<g class="xl" pointer-events="none">${M.extras.filter((e) => e.kind !== "link").map((e) => drawFree(M, e)).join("")}${M.extras.filter((e) => e.kind === "link").map((e) => drawFree(M, e)).join("")}</g>`
+      : "";
+    this.vp.innerHTML = M.list.map(drawNode).join("") + extras;
     this.vp.querySelectorAll<SVGGElement>("[data-id]").forEach((el) => { const n = M.byId.get(el.dataset.id!); if (n) n.el = el; });
     if (!M.byId.has(this.sel)) this.sel = "e2e";
     if (!keepView) this.view = this.fitBox(M.root.box!, 0.97);

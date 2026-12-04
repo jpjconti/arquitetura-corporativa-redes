@@ -40,6 +40,7 @@ backend/                   FastAPI + SQLAlchemy 2 + Alembic
   app/models.py            tabelas
   app/landscape.py         JSON do frontend <-> tabelas (assemble/sync)
   app/sheet.py             planilha v2: colunas, leitura por cabeçalho, acentos, exportação, modelo
+  app/routers/mapdesign.py versões do desenho (salvar, listar, restaurar; admin)
   app/migrate.py           migrações chamadas pela aplicação (Vercel), com trava no banco
   app/config.py            variáveis de ambiente; ajustes automáticos quando VERCEL=1
   app/security.py          senhas Argon2, sessões, perfis, throttle de login
@@ -54,6 +55,8 @@ frontend/                  React 19 + TypeScript + Vite + Tailwind 4
   src/components/E2EMap.tsx     mapa (casca React; estado vazio; botão Adicionar sistema)
   src/components/E2ELayerTree.tsx  lista "Macro camadas" da barra lateral ligada ao mapa
   src/components/SystemDrawer.tsx  ficha do sistema: ver, criar, editar, mover, excluir
+  src/components/MapDesigner.tsx   Modo desenho (admin): ferramentas, painel, versões
+  src/e2emap/design.ts          operações puras do editor (mover, redimensionar, aninhar, excluir)
   src/components/SheetMenu.tsx  menu Planilha: exportar, modelo vazio, importar (carga completa)
   src/components/NewArchitecturePanel.tsx  Nova arquitetura (admin)
   src/e2emap/engine.ts          motor do mapa (cadastro → caixas, layout em grade, SVG, zoom, tipografia)
@@ -84,6 +87,9 @@ index.py, vercel.json, .python-version, .vercelignore   deploy na Vercel (docs/0
    **Desenho exato** (RF-140): se `mapElements` vier preenchido (linhas de mapa da planilha,
    tabela `map_elements`), `exactTree` usa essa árvore com posições fixas; a Cross Domain usa este
    modo e **o desenho dela não pode mudar** sem pedido explícito do time.
+   **Modo desenho** (FT-19): o admin edita esse desenho na tela (`MapDesigner` + `design.ts`); só o
+   admin grava `mapElements` (o `PUT` de editor ignora a chave). Conexões, textos e formas são
+   elementos `link`/`text`/`shape`, desenhados por cima em `drawFree`.
    Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. **Macro camadas** navega
    via `bridge.ts`. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
 4. **Ficha e edição**: clique num sistema → `SystemDrawer` (também pela busca e pelas visões).

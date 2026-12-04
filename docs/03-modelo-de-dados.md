@@ -25,7 +25,8 @@ audit_log *───1 users
 | `use_cases` | id, title, description, mermaid_code, image_ref, position | |
 | `assets` | id (`e2e_main`, `e2e_c4_json`, `group_<id>`, `usecase_<id>`), content, size_bytes | conteúdo referenciado como `ref:<id>` |
 | `architecture_model_versions` | model (`e2e`), version, yaml, comment, author_id, created_at | histórico do modelo YAML da v1; sem uso desde a v2 |
-| `map_elements` | id, parent_id, position, kind (`zone`/`layer`/`block`/`box`/`actor`/`spacer`), name, description, at (JSONB `[x,y,w,h]`), cols, span, rows, category_ids (JSONB) | desenho exato do mapa (RF-140) |
+| `map_elements` | id, parent_id, position, kind (`zone`/`layer`/`block`/`box`/`actor`/`spacer`), name, description, at (JSONB `[x,y,w,h]`), cols, span, rows, category_ids (JSONB); **v2.2:** group_id, source_id, target_id, style (JSONB); kinds `text`, `shape`, `link` | desenho do mapa (RF-140, RF-150) |
+| `map_versions` | id, comment, elements (JSONB), author, created_at | versões do desenho (RF-155), até 50 |
 | `audit_log` | user_id, action, detail (JSONB), created_at | |
 
 **Ids** continuam sendo strings geradas no cliente (`g_…`, `c_…`, `t_…`, `tag_…`, `uc_…`) para
@@ -49,3 +50,4 @@ compatibilidade com exportações antigas. **`position`** guarda a ordem dos arr
 | `0001` | esquema inicial |
 | `0002` | v2: layout do mapa em `groups`/`categories` e ficha do sistema em `tools` (só colunas opcionais) |
 | `0003` | v2.1: tabela `map_elements` (desenho exato) |
+| `0004` | v2.2: conexões, estilo e camada ligada em `map_elements`; tabela `map_versions` |

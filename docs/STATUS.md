@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 2.1 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 04/12/2026 · **Versão:** 2.2 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 
@@ -59,6 +59,7 @@ Resource) continuam onde estavam.
 | FT-16 | RAG e IA (usa a ficha dos sistemas) | implementado; depende das chaves em produção |
 | FT-17 | Ficha do sistema e edição pelo mapa | implementado (v2) |
 | FT-18 | Ferramenta genérica e Nova arquitetura | implementado (v2) |
+| FT-19 | Modo desenho: editor visual do mapa, conexões, versões (admin) | implementado (v2.2) |
 
 Planejado: RF-035 (casos de uso como caminhos sobre o mapa). Parcial: RNF-062 (desempenho validado
 com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 não medida).
@@ -91,5 +92,6 @@ com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 
 - A importação da planilha **substitui** camadas, componentes, sistemas e tags: exporte antes.
 - Repositório sem arquivo `LICENSE`, embora o código declare Apache-2.0.
 - Bloqueio de tentativas de login é por instância na Vercel; imagens até 4 MB na Vercel.
-- O desenho é editado pela planilha (linhas de mapa); não há arrastar no mapa. Componente novo só
-  aparece no mapa depois de ligado a uma caixa (`Map Components`).
+- O desenho é editado no **Modo desenho** (admin) ou pela planilha. Componente cadastrado fora do
+  Modo desenho só aparece no mapa depois de ligado a uma caixa (painel do módulo ou `Map Components`).
+- Conexões voltaram (pedido de 04/12), agora desenhadas pelo admin; o mapa carregado não tem nenhuma.

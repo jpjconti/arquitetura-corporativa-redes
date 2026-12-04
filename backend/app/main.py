@@ -14,7 +14,7 @@ from .config import get_settings
 from .db import SessionLocal
 from .migrate import upgrade_head
 from .models import User
-from .routers import ai, auth, code, users
+from .routers import ai, auth, code, mapdesign, users
 from .routers import landscape as landscape_router
 from .security import hash_password
 
@@ -75,7 +75,7 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, users.router, landscape_router.router, code.router, ai.router):
+for r in (auth.router, users.router, landscape_router.router, code.router, ai.router, mapdesign.router):
     app.include_router(r)
 
 

@@ -144,6 +144,12 @@ direito), indicador de nível (inferior esquerdo) e, para editor/admin com um co
 o botão **Adicionar sistema em …** (inferior direito; acima dos controles no celular). Não há relações
 (setas) no mapa (RF-101).
 
+**Modo desenho** (`MapDesigner`, admin): moldura índigo (`ring-indigo-100`) em volta do mapa; barra de
+ferramentas com botões de 32 px (ativo `indigo-600` com texto branco); canvas com o mesmo desenho do
+mapa; seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
+direita com seções em caixa alta 10 px; paleta de 20 cores + seletor livre. Conexões: linha
+`slate-500` 1,3 px com seta, rótulo em pill branca; textos livres `slate-700`.
+
 **Ficha do sistema** (`SystemDrawer`): painel à direita de 460 px (tela cheia no celular), fundo branco,
 borda `slate-200`, sombra `2xl`, sobre um véu `slate-900/20`; cabeçalho com camada (caixa alta 9,5 px
 `slate-400`), nome 18 px 900 e link do componente `indigo-600`; selos de ciclo de vida
