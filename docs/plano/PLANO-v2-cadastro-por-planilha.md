@@ -1,7 +1,7 @@
 # Plano v2 · Cadastro por planilha que desenha o mapa
 
-**Status:** proposto · **Data:** 04/12/2026 · **Decisão relacionada:** [ADR-007](../adr/ADR-007-desenho-pela-planilha.md)
-**Requisitos:** RF-100 a RF-131, RNF-060 a RNF-062 (status `planejado`)
+**Status:** executado em 04/12/2026 (fases F1–F7) · **Data:** 04/12/2026 · **Decisão relacionada:** [ADR-007](../adr/ADR-007-desenho-pela-planilha.md)
+**Requisitos:** RF-100 a RF-131, RNF-060 a RNF-062 (implementados; RNF-062 parcial)
 
 ## Objetivo
 
@@ -32,8 +32,8 @@ continuam importáveis. Cabeçalhos em inglês, com sinônimos em português ace
 | Group, Group Description | camada | nome e descrição | — (obrigatório) |
 | Group Zone | camada | moldura que agrupa camadas (ex.: "Cross Domain", "External Domains") | sem moldura |
 | Group Style | camada | `camada` · `externo` (caixas escuras, ex.: domínios externos) · `barra` (faixa estreita com título girado, ex.: barramento) | `camada` |
-| Group Row, Group Column | camada | posição na grade da página (12 colunas; linha = módulo de altura) | logo após a camada anterior |
-| Group Width, Group Height | camada | tamanho em colunas e em módulos | 12 × automático |
+| Group Row, Group Column | camada | posição na grade da página (**24** colunas; linha = 40 px) | logo após a camada anterior |
+| Group Width, Group Height | camada | tamanho em colunas e em linhas | 24 × automático |
 | Group Columns | camada | colunas da grade interna da camada | automático |
 | Block, Block Columns | bloco | agrupador dentro da camada (ex.: SOM, ROM, Autonomous Domain RAN) e suas colunas | sem bloco |
 | Category, Category Description | componente | nome e descrição | — (obrigatório) |
@@ -54,7 +54,7 @@ mesma camada). Ordem de componentes e sistemas: a ordem das linhas.
 
 ## Como o desenho é calculado
 
-1. Página com grade de 12 colunas. Cada camada ocupa o retângulo de `Row/Column/Width/Height`;
+1. Página com grade de 24 colunas. Cada camada ocupa o retângulo de `Row/Column/Width/Height`;
    sem valores, as camadas fluem de cima para baixo em largura total.
 2. Zonas: moldura tracejada em volta das camadas com o mesmo `Group Zone`, com o nome no canto.
 3. Dentro da camada: blocos e componentes soltos numa grade de `Group Columns`; componentes ocupam
@@ -68,8 +68,7 @@ mesma camada). Ordem de componentes e sistemas: a ordem das linhas.
 | Tabela | Novos campos |
 |--------|--------------|
 | `groups` | `zone`, `style`, `grid_row`, `grid_col`, `grid_w`, `grid_h`, `inner_cols` |
-| `blocks` (nova) | `id`, `group_id`, `name`, `cols`, `position` |
-| `categories` | `block_id` (opcional), `span_w`, `span_h` |
+| `categories` | `block`, `block_cols` (bloco como coluna do componente, sem tabela própria), `span_w`, `span_h` |
 | `tools` | `purpose`, `usage`, `access_url`, `access_instructions`, `owner`, `contact`, `lifecycle`, `docs_links` (lista), `vendor` |
 
 `LandscapeData` (`types.ts`), `assemble`/`sync`, CSV e o pacote `acd/v1` (campos novos opcionais,
@@ -90,7 +89,7 @@ compatível) mudam juntos. `architecture_model_versions` deixa de ser usada (man
 Um script (`csv-from-model`, uso único) lê `planilha-atualizada.csv` + `e2e.arch.yaml` e gera a
 planilha v2 que reproduz o desenho de hoje:
 
-- posições `at` (canvas 1600 × 1120) → `Row/Column/Width/Height` na grade de 12 colunas;
+- posições `at` (canvas 1600 × 1120) → `Row/Column/Width/Height` na grade de 24 colunas;
 - blocos do YAML → coluna `Block`; `span/rows` → `Category Width/Height`;
 - External Domains → camada `externo`; barramento → camada `barra`; Cross Domain → `Group Zone`;
 - **25 caixas sem categoria** (7 domínios externos, Agents Domain, Domain Copilots, Near-RT RIC,
@@ -113,7 +112,7 @@ Validação: capturas lado a lado (atual × v2) nos níveis 0, 1 e 2 antes de pu
 | F6 | Genérico: textos do projeto, **Nova arquitetura**, modelo de planilha, página vazia, exemplo "Loja Digital" em CSV, teste ponta a ponta com arquitetura nova | F2 |
 | F7 | Documentação (05, 06, 07, AGENTS, STATUS, CHANGELOG), conferência em 390/768/1440 px, carga em produção da planilha v2 | todas |
 
-## Decisões em aberto
+## Decisões (respondidas em 04/12/2026: D1 remover sem migrar · D2 uma caixa por categoria · D3 remover · D4 inglês + sinônimos · D5 lista fixa)
 
 | Id | Pergunta | Recomendação |
 |----|----------|--------------|
@@ -125,9 +124,20 @@ Validação: capturas lado a lado (atual × v2) nos níveis 0, 1 e 2 antes de pu
 
 ## Riscos
 
-- O desenho em grade de 12 colunas aproxima, mas não copia pixel a pixel, o YAML atual; a
+- O desenho em grade de 24 colunas aproxima, mas não copia pixel a pixel, o YAML atual; a
   comparação visual da F3 define os ajustes.
 - Planilha com layout errado (sobreposição de camadas) → o importador avisa na prévia e o portal
   desenha mesmo assim, empilhando o que colidir.
 - Edição pelo portal e pela planilha ao mesmo tempo: a importação substitui o cadastro; a prévia
   mostra o que será perdido e a exportação continua sendo o backup.
+
+## Resultado da execução
+
+- Planilha v2 de produção (`planilha-v2.csv`): 14 camadas (12 + External Domains + barramento Data
+  Source & Consumers), 147 componentes (122 do cadastro + 25 caixas que só existiam no desenho),
+  175 sistemas, 4 tags (Fixo, Móvel, Core, Transporte); sem sobreposições.
+- 7 categorias de controladores (FIXED/RAN/CORE CONTROLLER, SDTN, SDN IP, SDN OPT, CLOUD CONNECTORS)
+  passaram de Automated Network Provisioning para Automated Resource, onde são desenhadas.
+- Edge & Closed Loop passou a ser um bloco dentro de Automated Service Provisioning (antes era
+  desenhado fora da camada). SECURITY TESTING passou a aparecer no mapa.
+- Service Provisioning e Network Provisioning ganharam uma linha de altura (mais caixas).

@@ -10,8 +10,7 @@ Container "app" (python:3.12-slim)
    ├─ FastAPI / Uvicorn
    │    ├─ /api/auth, /api/users ............ autenticação e usuários
    │    ├─ /api/landscape, /api/assets ...... cadastro (camadas, componentes, sistemas, tags, casos de uso, imagens)
-   │    ├─ /api/architecture/e2e ............ modelo YAML do mapa e versões
-   │    ├─ /api/export/*, /api/import/* ..... arquitetura como código e CSV
+      │    ├─ /api/export/*, /api/import/csv ... planilha (exportar, modelo, carga) e backup
    │    ├─ /api/rag/chat, /api/ai/* ......... RAG e IA (Gemini/OpenAI opcionais)
    │    └─ /  ............................... SPA estática (build do frontend)
    └─ Alembic (migrações na subida)
@@ -45,16 +44,18 @@ e [07-operacao.md](./07-operacao.md#vercel-alternativa-serverless--rnf-005).
 - **Gravação do documento inteiro com sincronização relacional**: o frontend continua enviando o
   `LandscapeData` completo; `app/landscape.py::sync` faz upsert/remoção por id numa transação,
   com controle de revisão (`project_settings.revision`).
-- **Modelo E2E próprio em YAML** ([ADR-002](./adr/ADR-002-modelo-yaml-proprio.md)): layout declarado
-  em grid para reproduzir o desenho; validação no navegador e no servidor; versões no banco.
+- **O desenho vem da planilha** ([ADR-007](./adr/ADR-007-desenho-pela-planilha.md), substitui o
+  ADR-002): o cadastro traz o layout (zona, estilo, grade de 24 colunas, blocos, tamanho das caixas);
+  o navegador calcula o desenho. Não há modelo YAML.
 - **Sessão por cookie** ([ADR-003](./adr/ADR-003-sessao-cookie.md)) em vez de JWT no navegador.
 - **Dois modos de implantação, um código** ([ADR-004](./adr/ADR-004-deploy-vercel-neon.md)): container
   com Docker Compose ou Vercel Function + Neon.
-- **Carga completa pela planilha** ([ADR-005](./adr/ADR-005-carga-por-planilha.md)): o importador
-  aceita o pacote `acd/v1` ou o CSV do portal (`app/csvload.py`), com prévia e relatório.
+- **A planilha é o formato de cadastro** ([ADR-005](./adr/ADR-005-carga-por-planilha.md) e ADR-007):
+  `app/sheet.py` lê (por cabeçalho) e escreve a planilha v2; a carga substitui o cadastro com prévia
+  e relatório. O pacote YAML `acd/v1` foi removido.
 - **Página inicial = mapa sem painéis sobrepostos** ([ADR-006](./adr/ADR-006-pagina-inicial-mapa.md)):
-  navegação por lista na barra lateral (Macro camadas), edição do modelo em Editar, paleta sóbria e
-  escala tipográfica única.
+  navegação por lista na barra lateral (Macro camadas), paleta sóbria e escala tipográfica única; a
+  ficha do sistema abre sobre a tela só quando pedida.
 
 ## Fluxo de gravação do cadastro
 
@@ -64,26 +65,34 @@ e [07-operacao.md](./07-operacao.md#vercel-alternativa-serverless--rnf-005).
 3. `sync` grava; revisão mudou → 409 → banner "Edição concorrente".
 4. Resposta traz a nova revisão e o que foi descartado (órfãos).
 
-## Fluxo do mapa E2E
+## Fluxo do mapa
 
-1. `E2EMap` busca o YAML (`GET /api/architecture/e2e`).
-2. `engine.ts::buildModel` valida, calcula o layout (posições absolutas `at` + grid `cols/span/rows`)
-   e liga componentes aos sistemas do `LandscapeData` pela chave `portal:`.
+1. `E2EMap` recebe o `LandscapeData` (o mesmo de `useLandscape`) e chama `engine.ts::buildModel`.
+2. `buildModel` transforma camadas em retângulos na grade da página (24 colunas × linhas de 40 px;
+   sem posição → empilhadas), cria as molduras de zona, monta a grade interna de cada camada (blocos e
+   componentes) e liga cada componente aos próprios sistemas (`tools.categoryId`).
 3. `MapEngine` desenha o SVG uma vez; zoom altera só o `transform`; o nível de detalhe troca por
-   classes CSS (`data-lod`, `data-level`, `.open`), o que mantém a navegação fluida.
-4. `e2emap/bridge.ts` publica o modelo e a seleção para fora do mapa: a árvore **Macro camadas**
-   (`E2ELayerTree`) lista camada → bloco → componente e chama `go(id)` para levar o mapa até o item.
-5. O código do modelo é editado em **Editar → Mapa E2E** (`E2EModelEditor`): validar contra o
-   cadastro, salvar versão, histórico. O mapa da página inicial é só leitura.
+   classes CSS (`data-lod`, `data-level`, `.open`), o que mantém a navegação fluida. Mudou o cadastro
+   (ex.: sistema novo) → o desenho é refeito mantendo a câmera.
+4. `e2emap/bridge.ts` publica o modelo e a seleção: a árvore **Macro camadas** (`E2ELayerTree`) navega
+   pelo mapa; o clique numa etiqueta de sistema chama `onSystem` e abre a ficha (`SystemDrawer`).
 
-## Fluxo de importação (código ou planilha)
+## Fluxo de edição de sistema pelo mapa
 
-1. Cabeçalho → **Código** → **Importar código ou planilha** → arquivo `.yaml` ou `.csv`.
-2. `POST /api/import/code/preview`: `csvload.is_csv` decide o formato; CSV vira pacote `acd/v1`
-   (acentos restaurados, repetidos descartados); responde contagens e relatório (inclui caixas do
-   mapa sem categoria e categorias fora do mapa).
-3. Confirmação → `POST /api/import/code`: `sync` substitui o cadastro numa transação; sem a seção
-   `project`, os dados do projeto atuais são mantidos; com `e2e`, salva nova versão do mapa.
+1. Editor seleciona um componente → **Adicionar sistema em …** (ou abre a ficha de um sistema →
+   **Editar**).
+2. `SystemDrawer` valida (nome obrigatório, sem repetido no componente) e chama `addTool`/`updateTool`/
+   `deleteTool` de `useLandscape`.
+3. O salvamento automático grava no banco (fluxo de gravação acima); a próxima exportação da
+   planilha já traz a mudança.
+
+## Fluxo de importação da planilha
+
+1. **Planilha → Importar planilha** (ou **Edit → Importar planilha**) → arquivo `.csv`.
+2. `POST /api/import/csv/preview`: `sheet.parse` lê as colunas pelo cabeçalho, restaura acentos,
+   descarta repetidos e responde contagens, o que será substituído e avisos.
+3. Confirmação → `POST /api/import/csv`: `sync` substitui camadas, componentes, sistemas e tags numa
+   transação, mantendo projeto, casos de uso e cores das tags.
 
 ## Segurança
 

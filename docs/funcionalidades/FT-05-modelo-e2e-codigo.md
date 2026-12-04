@@ -1,6 +1,6 @@
-# FT-05 · Editor e versões do modelo E2E
+# FT-05 · (descontinuada) · Editor e versões do modelo E2E
 
-**Status:** implementado · **Requisitos:** RF-031 a RF-035 · **Perfis:** leitura (valida), editor/admin (salva)
+**Status:** descontinuado na v2 (ADR-007: o desenho vem da planilha) · **Requisitos:** RF-031 a RF-034 (descontinuados) · **Perfis:** —
 
 ## Objetivo
 Manter o desenho como código: mudar o E2E é editar texto, com validação, histórico e autoria.

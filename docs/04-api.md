@@ -18,19 +18,23 @@ para as chamadas). Perfis: **L** leitura, **E** editor, **A** admin; "—" = pú
 | `GET /assets/{id}` | L | `{id, content}` |
 | `PUT /assets/{id}` | E | `{content}` (até 8 MB; 4 MB na Vercel) → 204 |
 | `GET /audit?limit=50` | E | últimos eventos |
-| `GET /architecture/e2e` | L | versão atual `{version, yaml, author, createdAt, comment}` |
-| `PUT /architecture/e2e` | E | `{yaml, baseVersion?, comment?}` → nova versão; 422 inválido; 409 conflito |
-| `POST /architecture/e2e/validate` | L | valida sem gravar → contagens |
-| `GET /architecture/e2e/versions` | L | histórico (sem YAML) |
-| `GET /architecture/e2e/versions/{n}` | L | versão específica |
-| `GET /architecture/e2e/export` | L | YAML para download |
-| `GET /export/code[?images=true]` | L | pacote `acd/v1` (YAML) |
-| `GET /export/csv[?scope=landscape\|e2e]` | L | CSV UTF-8 com BOM |
-| `POST /import/code/preview` | E | corpo `text/plain` com o YAML `acd/v1` **ou** a planilha CSV do portal → `{layers, components, systems, tags, useCases, e2e, report}`; 422 inválido. `report`: `format` (`yaml`/`csv`); no CSV também `rows`, `accentsFixed`, `accentsUnresolved`, `duplicates[{line, layer, component, system, droppedTags}]`; sem `e2e` no arquivo, `e2eKeysWithoutCategory` e `categoriesWithoutBox` (cobertura do mapa atual) |
-| `POST /import/code` | E | mesmo corpo; substitui o cadastro numa transação (e cria versão do E2E se houver `e2e`); sem a seção `project` (sempre o caso do CSV) mantém os dados atuais do projeto |
+| `GET /export/csv` | L | planilha v2 completa (CSV UTF-8 com BOM) |
+| `GET /export/csv/template` | L | modelo vazio da planilha |
+| `GET /export/backup` | L | backup JSON completo (cadastro, casos de uso, configurações, imagens embutidas) |
+| `POST /import/csv/preview` | E | corpo `text/plain` com a planilha → `{layers, components, systems, tags, report}`; `report`: `rows`, `accentsFixed`, `accentsUnresolved`, `duplicates[{line, layer, component, system}]`, `unknownColumns`, `warnings`, `removed{groups, categories, tools, tags}`; 422 se não for a planilha |
+| `POST /import/csv` | E | mesmo corpo; substitui camadas, componentes, sistemas e tags numa transação (mantém projeto, casos de uso e cores das tags) → `{revision, counts, dropped}` |
+| `POST /admin/reset` | A | `{"confirm": "APAGAR TUDO"}` → apaga cadastro, casos de uso, imagens e configurações (usuários ficam); 400 sem a frase |
 | `GET /ai/status` | L | `{gemini, openai}` configurados |
 | `POST /rag/chat` | L | `{message, history[]}` → `{response, strategy}` |
 | `POST /ai/tool-details` | E | `{name}` → `{description, website}`; 503 sem chave |
 | `POST /ai/tool-icon` | E | `{name}` → `{dataUrl}`; 503 sem chave |
+
+Removidas na v2: `/architecture/e2e*`, `/export/code`, `/import/code*`, `/export/csv?scope=e2e`.
+
+Campos novos do `LandscapeData` na v2: `groups[]` — `zone`, `style` (`layer`/`external`/`bar`),
+`gridRow`, `gridCol`, `gridW`, `gridH`, `innerCols`; `categories[]` — `block`, `blockCols`, `spanW`, `spanH`;
+`tools[]` — `purpose`, `usage`, `accessUrl`, `accessInstructions`, `owner`, `contact`, `lifecycle`
+(`in_use`/`deploying`/`planned`/`retiring`/`retired`), `docsLinks[]`, `vendor`; `settings` — `environmentLabel`,
+`teamName`, `guidelines`, `contactInfo`.
 
 Erros seguem `{"detail": "mensagem"}` ou `{"detail": {"message": "...", "revision": N}}` (409).

@@ -3,6 +3,38 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.0 — 04/12/2026
+
+Cadastro por planilha que desenha o mapa (ADR-007, plano em `docs/plano/`). **Incompatível** com a
+1.x: o modelo YAML e o pacote `acd/v1` saíram.
+
+### Adicionado
+- **Planilha v2** como formato de cadastro (RF-110 a RF-117, `app/sheet.py`): colunas por nome do
+  cabeçalho, em inglês com sinônimos em português e em qualquer ordem; colunas de layout (zona,
+  estilo `layer`/`external`/`bar`, posição numa grade de 24 colunas, colunas internas, bloco,
+  tamanho do componente) e da ficha do sistema. Menu **Planilha**: exportar, baixar modelo vazio,
+  importar com prévia (avisos de sobreposição, acentos corrigidos, repetidos). CLI `import-csv`,
+  `export-csv`, `template`.
+- **Mapa desenhado pelo cadastro** (RF-100, RF-102, RF-111 a RF-114): zonas, camadas externas e em
+  barra, blocos, uma caixa por componente; camadas sem posição empilhadas; estado vazio.
+- **Ficha do sistema** (RF-120 a RF-126, FT-17): o que é, para que serve, como é usado, como acessar,
+  responsável/contato, ciclo de vida (lista fixa), documentação, fornecedor/produto. Editor/admin
+  adicionam (botão **Adicionar sistema em …**), editam, movem e excluem pelo mapa.
+- **Nova arquitetura** (RF-130, RF-131, FT-18): backup JSON e recomeço do zero (admin, com frase
+  de confirmação). Textos do projeto (ambiente, equipe, diretrizes, contato) nas configurações.
+- Migração `0002` (colunas de layout em `groups`/`categories` e da ficha em `tools`).
+- Planilha de exemplo `examples/arquitetura-exemplo.csv` (varejo).
+
+### Removido
+- Relações (setas) do mapa (RF-101) e camadas de leitura/overlays.
+- Modelo YAML do mapa, editor **Editar → Mapa E2E**, `/api/architecture/*`, semente
+  `architecture/e2e.arch.yaml` (ADR-002 substituída).
+- Pacote `acd/v1` (`/api/export/code`, `/api/import/code`, `app/bundle.py`, `app/csvload.py`) e o
+  menu **Código** (decisão D3). Backup completo passa a ser `GET /api/export/backup` (JSON).
+- Tags Plataf., Infra, OBSOLETO, Inception, Previsto e PJ em Execução da carga de produção (D1);
+  ficam Fixo, Móvel, Core e Transporte.
+- Textos fixos do domínio de redes no código (diretrizes, contatos, rodapé) (RNF-060).
+
 ## 1.1 — 03/12/2026
 
 ### Adicionado

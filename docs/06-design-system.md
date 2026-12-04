@@ -32,7 +32,7 @@ Todo componente novo segue estas regras. A implementação usa **Tailwind CSS 4*
 | Texto suave | `text-slate-500` | `#64748b` | descrições |
 | Rótulo | `text-slate-400` | `#94a3b8` | rótulos em caixa alta, placeholders |
 | **Marca / primária** | `bg-indigo-600` | `#4f46e5` | logo, botão primário, abas ativas, camadas do mapa, pontos de tag |
-| Primária hover | `bg-indigo-700` | `#4338ca` | hover, relações em foco |
+| Primária hover | `bg-indigo-700` | `#4338ca` | hover, item em foco |
 | Primária clara | `bg-indigo-50` / `border-indigo-100` | `#eef2ff` / `#e0e7ff` | item ativo da navegação, pills de tag, hover de linhas |
 | Componente | `bg-sky-600` | `#0284c7` | componentes do mapa (nível 1) |
 | Sucesso / ativo | `emerald-500` | `#10b981` | "Servidor ativo", nenhum obsoleto |
@@ -115,10 +115,10 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 | **Alerta de erro** | `bg-rose-50 border-rose-100 text-rose-600 text-[11px] font-bold rounded-xl p-3`. |
 | **Editor de código** | `bg-slate-900 text-slate-200 font-mono rounded-xl`. |
 
-## 5. Mapa E2E
+## 5. Mapa
 
 Paleta sóbria: fundos claros, bordas finas de 1 px e texto escuro. A cor forte (índigo `#4f46e5`)
-fica reservada para seleção, foco e relações destacadas, nunca para preencher blocos.
+fica reservada para seleção, foco e ações (botão "Adicionar sistema"), nunca para preencher blocos.
 
 | Elemento | Nível 0 (visão geral) | Níveis 1 e 2 |
 |----------|-----------------------|--------------|
@@ -127,20 +127,29 @@ fica reservada para seleção, foco e relações destacadas, nunca para preenche
 | Componente | — | fundo `#eef4fb`, borda `#c9d8ea`, nome `#1e3a5f` 600 em caixa normal; hover `#e0e9f6` |
 | Componente no nível 2 | — | título no canto superior; abaixo, os sistemas; sem sistemas → borda tracejada e "Nenhum sistema cadastrado"; muitos sistemas para o zoom atual → "N sistemas · aproxime para ver" |
 | Sistema | — | etiqueta branca, borda `#dbe3ee`, avatar colorido e nome em caixa normal |
-| Domínio externo | cartão `slate-700` com título branco | caixas `slate-100` |
-| Barra vertical (Data Source & Consumers) | `#e8ecff`, texto `indigo-800` (um único texto girado) | idem |
-| Relação | linha `#a3b1c6` 1.2 px, seta da mesma cor; relações internas a uma camada ficam ocultas | rótulo em pill branca, texto `slate-600`; em foco: `indigo-600` 2 px, pill índigo sólida |
+| Camada `externo` | cartão `slate-700` com título branco | moldura branca, caixas `slate-100` |
+| Camada `barra` | `#e8ecff`, texto `indigo-800` girado | `#f1f5ff`, título girado à esquerda, componentes empilhados |
+| Zona (Group Zone) | moldura tracejada `slate-300`, nome em caixa alta `slate-400` no canto | idem |
 | Selecionado | borda `indigo-600` 2 px; demais elementos a 25 % de opacidade | |
 
-**Escala tipográfica (unidades do canvas, 1600 × 1120):** visão geral 21 (mínimo 10, só onde a caixa
+**Escala tipográfica (unidades do canvas, 1600 px de largura):** visão geral 21 (mínimo 10, só onde a caixa
 não comporta) e subtítulo 11; título de camada 11; título de bloco 7; componentes até 10, com
 **um tamanho por grupo de irmãos** (o maior que cabe em 80 % das caixas do grupo); título de
-componente aberto e etiquetas de sistema 5,2; rótulos de relação 7. Nenhum texto é dimensionado
+componente aberto e etiquetas de sistema 5,2. Nenhum texto é dimensionado
 para "encher" a própria caixa.
 
 Níveis: **0** camadas · **1** componentes · **2** sistemas. Fundo do canvas `slate-50` com grade de
 pontos `slate-200` a cada 20 px. Controles sobre o canvas: trilha (superior esquerdo), zoom (superior
-direito) e indicador de nível (inferior esquerdo).
+direito), indicador de nível (inferior esquerdo) e, para editor/admin com um componente selecionado,
+o botão **Adicionar sistema em …** (inferior direito; acima dos controles no celular). Não há relações
+(setas) no mapa (RF-101).
+
+**Ficha do sistema** (`SystemDrawer`): painel à direita de 460 px (tela cheia no celular), fundo branco,
+borda `slate-200`, sombra `2xl`, sobre um véu `slate-900/20`; cabeçalho com camada (caixa alta 9,5 px
+`slate-400`), nome 18 px 900 e link do componente `indigo-600`; selos de ciclo de vida
+(Em uso `emerald`, Em implantação `sky`, Previsto `indigo`, A descontinuar `amber`, Descontinuado
+`slate`) e tags `slate-100`; seções com título em caixa alta 10 px e ícone índigo; fatos em cartões
+`slate-50`; campos vazios "Não informado" em itálico `slate-400`; barra de ações fixa no rodapé.
 
 ## 6. Responsividade
 

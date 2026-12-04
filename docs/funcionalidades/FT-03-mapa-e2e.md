@@ -1,54 +1,52 @@
-# FT-03 · Mapa E2E navegável e níveis 0/1/2
+# FT-03 · Mapa navegável desenhado pela planilha
 
-**Status:** implementado · **Requisitos:** RF-020 a RF-030, RF-036, RNF-020, RNF-031 · **Perfis:** todos
+**Status:** implementado (v2) · **Requisitos:** RF-020 a RF-027, RF-036, RF-101, RF-111 a RF-113, RNF-020, RNF-031, RNF-061 · **Perfis:** todos
 
 ## Objetivo
-Substituir a imagem estática do E2E por um mapa gerado a partir de código, que se explora com zoom,
-do panorama das camadas até os sistemas de cada componente, sem trocar de tela.
+Explorar a arquitetura com zoom, do panorama das camadas até os sistemas de cada componente, num
+desenho que nasce do cadastro (a planilha) e serve para qualquer arquitetura.
 
 ## Comportamento
-- Fica na página inicial ("Arquitetura E2E"), logo abaixo do card do projeto, em modo **Auto** e
-  ocupando toda a largura. Só há o seletor de nível (sem barra de camadas de leitura); o diagrama antigo (imagem,
-  Mermaid, construtor C4) continua em "Diagrama legado", recolhido.
-- **Níveis de detalhe** (botões no topo do card):
-  - **Auto**: o nível acompanha o zoom.
-  - **0 · Camadas**: macro camadas como blocos índigo sólidos, com nome e contagem.
-  - **1 · Componentes**: camadas abertas (fundo tingido, borda tracejada) com os componentes em azul.
-  - **2 · Sistemas**: componentes abertos mostrando os sistemas (chip com inicial colorida e nome).
-- **Zoom**: roda do mouse (ao redor do cursor), pinça, duplo clique, botões − / % / + / ajustar.
-- **Foco**: clique numa caixa → câmera voa até ela, relações ficam índigo forte, o resto esmaece.
-  Em nível 0, o clique seleciona a camada inteira.
-- **Trilha** no canto superior esquerdo; **Esc** ou "↑ Nível" sobem um nível; teclas + − 0.
-- **Sem painel lateral sobre o mapa.** A navegação por lista fica na barra lateral, seção
-  **Macro camadas**: macro camada → blocos → componentes, com cobertura (`cobertos/total`) e número de
-  sistemas (0 em rosa = lacuna). Clicar num item leva o mapa até ele e expande o item; clicar no mapa
-  abre o caminho correspondente na lista. Fora da página inicial, a seção volta a listar os grupos do
-  cadastro.
-- O código do modelo não fica aqui: ver FT-05 (Editar → Mapa E2E).
-- **Link direto**: a URL ganha `#id-da-caixa`; abrir esse endereço foca a caixa.
-- **Ligação com o cadastro**: cada componente com `portal: TÍTULO DA CATEGORIA` mostra os sistemas
-  dessa categoria. Sem correspondência → aviso "A categoria X não existe no cadastro".
-- Atualizações no cadastro (novo sistema) aparecem no mapa sem recarregar.
+- Fica na página inicial, logo abaixo do card do projeto, em modo **Auto** e em toda a largura.
+- **O desenho vem do cadastro** (ADR-007): cada camada (Group) é um retângulo numa grade de **24
+  colunas** com linhas de **40 px**, na posição das colunas Group Row/Column/Width/Height; sem
+  posição, as camadas se empilham automaticamente. Camadas com a mesma **Group Zone** ganham uma
+  moldura tracejada com o nome. Dentro da camada, **blocos** (coluna Block) e componentes ocupam
+  uma grade interna (Group Columns, Block Columns, Category Width/Height). **Cada componente é uma
+  caixa** e mostra os próprios sistemas.
+- **Estilos de camada** (Group Style): `camada` (padrão), `externo` (cartão escuro no nível 0, caixas
+  cinza no detalhe — domínios externos, parceiros) e `barra` (faixa estreita com o título girado,
+  componentes empilhados — barramentos, camadas transversais).
+- **Níveis**: Auto (segue o zoom), 0 Camadas, 1 Componentes, 2 Sistemas. No nível 2, todo componente
+  tem título no canto; sem sistemas → "Nenhum sistema cadastrado"; muitos para o zoom → "N sistemas ·
+  aproxime para ver".
+- **Sem relações** (setas) entre camadas e blocos (RF-101); voltam, se necessário, como planilha
+  separada.
+- **Zoom**: roda do mouse, pinça, duplo clique, botões − / % / + / ajustar. **Foco**: clique numa caixa
+  leva a câmera até ela e esmaece o resto. **Trilha**, Esc e "↑ Nível" sobem um nível.
+- **Clique num sistema** (nível 2) abre a ficha do sistema (FT-17). Com um componente selecionado,
+  editor/admin veem **Adicionar sistema em …** no canto do mapa.
+- **Macro camadas** (barra lateral): camada → bloco → componente, com cobertura e nº de sistemas;
+  clicar leva o mapa até o item.
+- **Link direto**: `#id` na URL (id da camada ou do componente) abre o mapa focado.
+- **Portal vazio**: o mapa explica como fazer a primeira carga (FT-18).
 
 ## Onde está no código
 | Camada | Arquivos |
 |--------|----------|
-| Frontend | `src/components/E2EMap.tsx` (casca, níveis), `src/components/E2ELayerTree.tsx` (lista em Macro camadas), `src/e2emap/bridge.ts` (mapa ↔ barra lateral), `src/e2emap/engine.ts` (modelo, layout, SVG, câmera), `src/e2emap/e2emap.css`, `E2EArchitectureView.tsx` |
-| Backend | `app/architecture.py` (validação, versões, semente), `app/routers/architecture.py` |
-| API | `GET /api/architecture/e2e` |
-| Modelo | `architecture/e2e.arch.yaml` (semente no primeiro boot) |
+| Frontend | `src/e2emap/engine.ts` (`buildModel`: cadastro → caixas; layout; SVG; câmera), `src/e2emap/e2emap.css`, `src/components/E2EMap.tsx`, `src/components/E2ELayerTree.tsx`, `src/e2emap/bridge.ts`, `E2EArchitectureView.tsx` |
+| Dados | colunas de layout em `groups` e `categories` (migração `0002`) |
 
 ## Critérios de aceite
-- [x] Em nível 0, só camadas sólidas; em 1, componentes; em 2, sistemas — independentemente do zoom.
-- [x] Clicar em "Order Management" em Macro camadas leva o mapa até a caixa, que mostra o sistema "HPSD - SOM".
-- [x] A página inicial mostra o card do projeto e, abaixo, o mapa em modo Auto, sem painel à direita.
-- [x] Paleta e escala tipográfica do design system (seção 5): sem blocos saturados; títulos do mesmo tipo com o mesmo tamanho.
-- [x] `#order-management` na URL abre o mapa focado nessa caixa.
-- [x] Funciona com pinça e controles de 44 px em 390 px de largura.
+- [x] A planilha v2 de produção reproduz o desenho antigo (External Domains, Cross Domain, barramento, domínios autônomos).
+- [x] O exemplo de varejo (`examples/arquitetura-exemplo.csv`) desenha zonas, camada externa, barra e blocos sem ajuste manual.
+- [x] Mesmo nome de componente em blocos diferentes vira caixas diferentes (ex.: EMS em cada domínio).
+- [x] Nenhuma seta é desenhada.
+- [x] Funciona com pinça e controles de 44 px em 390 px.
 
 ## Testes
-`test_repository_e2e_model_is_valid`; telas conferidas em 390 px e 1440 px.
+`test_same_component_name_in_different_blocks_is_two_boxes`, `test_overlapping_layers_warn`; telas em 390 e 1440 px.
 
 ## Pendências e ideias
-- Minimap no canto para orientação em zoom alto.
-- Buscar dentro do mapa (hoje a busca é global no cabeçalho).
+- Editar o layout (posição e tamanho das camadas) arrastando no próprio mapa.
+- Planilha opcional de relações (De, Para, Protocolo).

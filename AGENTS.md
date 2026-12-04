@@ -14,9 +14,11 @@ mapeia a arquitetura de sistemas de redes/telecom em três níveis:
 | 1 | Componente (subcamada, categoria) | `Category` | `categories` |
 | 2 | Sistema | `Tool` | `tools` |
 
-Sobre esse cadastro o portal oferece: um **mapa E2E navegável** gerado a partir de código (YAML),
-visões por camada (lista, cards, heatmap, flow map, C4), casos de uso, classificações por tag,
-assistente RAG e **importação/exportação de toda a arquitetura como código** e CSV.
+Sobre esse cadastro o portal oferece: um **mapa navegável desenhado pelo próprio cadastro**, a
+**ficha de cada sistema** (com edição pelo mapa), visões por camada (lista, cards, heatmap, flow map,
+C4), casos de uso, classificações por tag, assistente RAG e a **planilha CSV** como formato de cadastro
+(exporta, importa e define o layout do mapa). É **genérico**: apagar tudo e importar outra planilha
+desenha outra arquitetura (ADR-007).
 
 É um **monolito**: FastAPI serve a API em `/api` e o build estático do React em `/`. Os dados ficam
 em **PostgreSQL**. Não há Firebase. Roda em container (Docker Compose) ou na **Vercel** com Neon
@@ -32,17 +34,14 @@ AGENTS.md                  este guia (fonte de verdade para agentes)
 README.md                  início rápido para pessoas
 CHANGELOG.md               histórico de versões
 docs/STATUS.md             estado atual do projeto, ambientes e próximos passos
-architecture/e2e.arch.yaml modelo do mapa E2E (semente do banco no primeiro boot)
-examples/                  pacotes acd/v1 de exemplo
+examples/arquitetura-exemplo.csv  planilha de exemplo (varejo) com todos os recursos
 backend/                   FastAPI + SQLAlchemy 2 + Alembic
   app/main.py              app, middleware de origem, SPA, bootstrap
   app/models.py            tabelas
   app/landscape.py         JSON do frontend <-> tabelas (assemble/sync)
-  app/bundle.py            arquitetura como código (YAML acd/v1) e CSV
-  app/csvload.py           carga completa pela planilha CSV (acentos, repetidos, relatório)
+  app/sheet.py             planilha v2: colunas, leitura por cabeçalho, acentos, exportação, modelo
   app/migrate.py           migrações chamadas pela aplicação (Vercel), com trava no banco
   app/config.py            variáveis de ambiente; ajustes automáticos quando VERCEL=1
-  app/architecture.py      validação e versões do modelo E2E
   app/security.py          senhas Argon2, sessões, perfis, throttle de login
   app/rag.py               RAG e IA (Gemini/OpenAI, chaves só no servidor)
   app/routers/*.py         rotas HTTP
@@ -52,11 +51,12 @@ backend/                   FastAPI + SQLAlchemy 2 + Alembic
 frontend/                  React 19 + TypeScript + Vite + Tailwind 4
   src/App.tsx              SPA principal (grande; mude com cuidado)
   src/components/          um componente por arquivo
-  src/components/E2EMap.tsx     mapa E2E (casca React, somente leitura)
+  src/components/E2EMap.tsx     mapa (casca React; estado vazio; botão Adicionar sistema)
   src/components/E2ELayerTree.tsx  lista "Macro camadas" da barra lateral ligada ao mapa
-  src/components/E2EModelEditor.tsx editor do código do modelo (Editar → Mapa E2E)
-  src/components/CodeTransferMenu.tsx menu Código: exportar e importar YAML ou planilha
-  src/e2emap/engine.ts          motor do mapa (modelo, layout, SVG, zoom, tipografia)
+  src/components/SystemDrawer.tsx  ficha do sistema: ver, criar, editar, mover, excluir
+  src/components/SheetMenu.tsx  menu Planilha: exportar, modelo vazio, importar (carga completa)
+  src/components/NewArchitecturePanel.tsx  Nova arquitetura (admin)
+  src/e2emap/engine.ts          motor do mapa (cadastro → caixas, layout em grade, SVG, zoom, tipografia)
   src/e2emap/e2emap.css         paleta do mapa
   src/e2emap/bridge.ts          ponte mapa ↔ barra lateral (modelo, seleção, go)
   src/services/api.ts      persistência via API (mesmo contrato do antigo firebase.ts)
@@ -77,17 +77,19 @@ index.py, vercel.json, .python-version, .vercelignore   deploy na Vercel (docs/0
    documento inteiro com `PUT /api/landscape?baseRevision=N` depois de 1 s sem edições.
    O backend sincroniza as tabelas numa transação. Revisão diferente → `409` (edição
    concorrente). Imagens vão para `PUT /api/assets/{id}` e viram `ref:<id>`.
-3. **Mapa E2E**: `E2EMap` busca `GET /api/architecture/e2e` (YAML versionado), o motor
-   (`engine.ts`) valida, calcula o layout em grid e liga cada capacidade aos sistemas do
-   cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acento ou espaços).
-   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. O mapa é só leitura; a
-   lista em **Macro camadas** (barra lateral) navega por ele via `bridge.ts`, e o YAML é editado em
-   **Editar → Mapa E2E**. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
-4. **Arquitetura como código**: `GET /api/export/code` gera o pacote YAML `acd/v1` com tudo;
-   `POST /api/import/code` substitui o cadastro (e cria nova versão do mapa, se vier `e2e`).
-   O mesmo endpoint aceita a **planilha CSV** do portal (`app/csvload.py`), com prévia e
-   relatório; sem seção `project`, mantém os dados atuais do projeto.
-   `GET /api/export/csv` (camadas) e `?scope=e2e` (caixas e relações do mapa).
+3. **Mapa**: `E2EMap` recebe o `LandscapeData` e `engine.ts::buildModel` desenha: camadas na
+   grade da página (24 colunas × linhas de 40 px, campos `gridRow/gridCol/gridW/gridH`; sem
+   posição → empilhadas), molduras por `zone`, estilos `layer/external/bar`, blocos
+   (`category.block`) e uma caixa por componente com os próprios sistemas. Sem relações.
+   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. **Macro camadas** navega
+   via `bridge.ts`. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
+4. **Ficha e edição**: clique num sistema → `SystemDrawer` (também pela busca e pelas visões).
+   Editor/admin criam (botão **Adicionar sistema em …**), editam, movem e excluem; grava pelo
+   fluxo 2.
+5. **Planilha**: `app/sheet.py` define as colunas (`COLUMNS`, inglês + sinônimos pt).
+   `GET /api/export/csv` exporta tudo; `POST /api/import/csv[/preview]` faz a carga completa
+   (substitui camadas, componentes, sistemas e tags; mantém projeto, casos de uso e cores das tags).
+   `GET /api/export/backup` e `POST /api/admin/reset` (admin) servem à Nova arquitetura.
 
 ## Comandos
 
@@ -122,11 +124,12 @@ cd frontend && npm run lint && npm run build
    Nunca edite uma migração já publicada.
 3. **Contrato do frontend.** O JSON `LandscapeData` (`frontend/src/types.ts`) é o contrato
    entre `useLandscape` e `/api/landscape`. Mudou um campo? Atualize `types.ts`,
-   `landscape.py` (`assemble` e `sync`), `bundle.py` e os testes juntos.
-4. **Formato acd/v1 é público.** Pacotes exportados precisam continuar importáveis. Mudança
-   incompatível exige `apiVersion: acd/v2` e conversão do v1.
-5. **Validação dupla do modelo E2E.** Regras novas do YAML vão em `backend/app/architecture.py`
-   e em `frontend/src/e2emap/engine.ts` (`buildModel`), com teste.
+   `landscape.py` (`assemble`, `sync`, listas `*_EXTRA`), `sheet.py` (`COLUMNS`, `parse`, `export`)
+   e os testes juntos.
+4. **A planilha é pública.** Planilhas exportadas precisam continuar importáveis; colunas só se
+   acrescentam (com sinônimos), nunca mudam de sentido. Teste de ida e volta em `test_sheet.py`.
+5. **Nada específico de um domínio no código** (RNF-060). Textos do projeto vão nas configurações;
+   regras de desenho valem para qualquer planilha.
 6. **Segurança.** Nada de segredos no frontend ou no repositório. Chaves de IA só em variáveis
    de ambiente do servidor. Toda rota nova em `/api` usa `current_user`, `require_editor` ou
    `require_admin`. Escritas passam pelo middleware de mesma origem.
@@ -155,7 +158,7 @@ cd frontend && npm run lint && npm run build
 | Arquitetura técnica e decisões | `docs/02-arquitetura.md`, `docs/adr/` |
 | Tabelas e relacionamentos | `docs/03-modelo-de-dados.md` |
 | Rotas da API | `docs/04-api.md` |
-| Formato YAML (pacote e mapa) e CSV | `docs/05-arquitetura-como-codigo.md` |
+| Formato da planilha e regras do desenho | `docs/05-arquitetura-como-codigo.md` |
 | Cores, tipografia, componentes, responsividade | `docs/06-design-system.md` |
 | Deploy (container e Vercel), carga do cadastro, backup | `docs/07-operacao.md` |
 | Estado atual e próximos passos | `docs/STATUS.md` |

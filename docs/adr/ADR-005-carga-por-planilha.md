@@ -1,6 +1,6 @@
 # ADR-005 · Carga completa pela planilha CSV do portal
 
-**Status:** aceita · **Data:** 03/12/2026
+**Status:** aceita, ampliada pelo [ADR-007](./ADR-007-desenho-pela-planilha.md) (a planilha virou o formato de cadastro; o pacote YAML saiu) · **Data:** 03/12/2026
 
 ## Contexto
 O cadastro de produção nasceu vazio e o time mantém a arquitetura numa planilha (a exportação CSV do

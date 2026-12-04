@@ -18,42 +18,42 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-010 | Primeiro administrador criado a partir de `ADMIN_USERNAME`/`ADMIN_PASSWORD` quando o banco não tem usuários; alternativa por CLI. | M | implementado | v1 | manual |
 | RF-011 | Usuário troca a própria senha informando a atual. | S | parcial (API pronta, falta tela) | v1 | — |
 
-## Mapa E2E navegável — FT-03, FT-04, FT-05
+## Mapa navegável — FT-03, FT-04, FT-05 (FT-05 descontinuada)
 
 | Id | Requisito | P | St | Or | Teste |
 |----|-----------|---|----|----|-------|
-| RF-020 | A visão E2E é desenhada a partir de um modelo YAML (não de imagem), reproduzindo o layout do desenho de referência. | M | implementado | pedido | `test_repository_e2e_model_is_valid` |
+| RF-020 | O mapa é desenhado a partir do cadastro (ver RF-113). *Até a v1.1: a partir de um modelo YAML.* | M | implementado | pedido | `test_repository_e2e_model_is_valid` |
 | RF-021 | Zoom contínuo (roda do mouse, pinça, botões +/−, ajustar à tela) e arrastar para mover. | M | implementado | pedido | manual |
 | RF-022 | Zoom semântico: longe mostra macro camadas sólidas; perto mostra componentes; mais perto mostra os sistemas dentro de cada componente. | M | implementado | pedido | manual |
 | RF-023 | Seletor de nível independente do zoom: **Auto**, **0 Camadas**, **1 Componentes**, **2 Sistemas**. | M | implementado | pedido | manual |
-| RF-024 | Clicar numa caixa leva a câmera até ela, destaca suas relações e esmaece o resto (modo foco). | M | implementado | pedido | manual |
+| RF-024 | Clicar numa caixa leva a câmera até ela e esmaece o resto (modo foco). | M | implementado | pedido | manual |
 | RF-025 | Trilha de navegação (E2E › camada › bloco › componente) com retorno a qualquer nível; Esc e "↑ Nível" sobem um nível. | M | implementado | v1 | manual |
 | RF-026 | O mapa ocupa toda a largura da página inicial (sem painel lateral). A lista navegável fica em **Macro camadas**, na barra lateral: macro camada → blocos → componentes, com cobertura (cobertos/total) e número de sistemas; clicar leva o mapa até o elemento e a seleção no mapa abre o caminho na lista. | M | implementado | pedido | manual |
 | RF-027 | Cada caixa tem link direto pela URL (`#id`) que abre o mapa já focado nela. | S | implementado | v1 | manual |
-| RF-028 | Componentes ligam-se aos sistemas do cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acentos e espaços). | M | implementado | v1 | `test_csv_exports` |
-| RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado na validação do modelo (Editar → Mapa E2E) e aparece como lacuna (rosa) no mapa e na lista. | S | implementado | pedido | manual |
+| RF-028 | *v1: componentes ligados aos sistemas pela chave `portal:`.* Substituído por RF-113: cada componente do cadastro é uma caixa e mostra os próprios sistemas. | M | descontinuado | v1 | — |
+| RF-029 | *v1: sinalizar chave `portal:` sem categoria.* Sem objeto na v2 (não há chave `portal:`). | S | descontinuado | pedido | — |
 | RF-030 | Camadas de leitura (Cobertura, Obsolescência, Domínio) sobre o desenho. **Retiradas da interface a pedido em 03/12/2026** (a barra poluía o mapa); o motor mantém o suporte para uso futuro. | C | descontinuado | pedido | — |
-| RF-031 | Editor do modelo no portal (Editar → Mapa E2E) com validação contra o cadastro antes de salvar. | M | implementado | v1 | `test_architecture_model_versions` |
-| RF-032 | Cada gravação do modelo cria uma versão com autor, data e comentário; histórico consultável. | M | implementado | v1 | `test_architecture_model_versions` |
-| RF-033 | Gravação do modelo detecta edição concorrente (versão base diferente → conflito). | M | implementado | v1 | `test_architecture_model_versions` |
-| RF-034 | Leitura pode validar mudanças no modelo (Editar → Mapa E2E), mas não salvar. | M | implementado | v1 | `test_viewer_cannot_write` |
+| RF-031 | *v1 (modelo YAML):* Editor do modelo no portal (Editar → Mapa E2E) com validação contra o cadastro antes de salvar. Descontinuado com o modelo YAML (ADR-007). | M | descontinuado | v1 | — |
+| RF-032 | *v1 (modelo YAML):* Cada gravação do modelo cria uma versão com autor, data e comentário; histórico consultável. Descontinuado com o modelo YAML (ADR-007). | M | descontinuado | v1 | — |
+| RF-033 | *v1 (modelo YAML):* Gravação do modelo detecta edição concorrente (versão base diferente → conflito). Descontinuado com o modelo YAML (ADR-007). | M | descontinuado | v1 | — |
+| RF-034 | *v1 (modelo YAML):* Leitura pode validar mudanças no modelo (Editar → Mapa E2E), mas não salvar. Descontinuado com o modelo YAML (ADR-007). | M | descontinuado | v1 | — |
 | RF-035 | Casos de uso desenhados como caminhos sobre o mapa. | C | planejado | v1 | — |
-| RF-036 | A página inicial mostra o card do projeto no topo e, logo abaixo, o mapa E2E em modo **Auto**, em toda a largura. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | pedido | manual |
+| RF-036 | A página inicial mostra o card do projeto no topo e, logo abaixo, o mapa em modo **Auto**, em toda a largura. | M | implementado | pedido | manual |
 
-## Arquitetura como código e CSV — FT-06
+## Planilha (formato de cadastro) — FT-06
 
 | Id | Requisito | P | St | Or | Teste |
 |----|-----------|---|----|----|-------|
-| RF-040 | Exportar a arquitetura inteira como código: pacote YAML `acd/v1` com projeto, tags, camadas → componentes → sistemas, casos de uso e o modelo E2E. | M | implementado | pedido | `test_code_export_import_roundtrip` |
-| RF-041 | Opção de exportar o pacote com as imagens embutidas. | S | implementado | v1 | manual |
-| RF-042 | Importar um pacote YAML para montar qualquer arquitetura do zero; ids e tags podem ser omitidos ou referenciados por nome. | M | implementado | pedido | `test_import_code_from_scratch` |
-| RF-043 | Pré-visualizar a importação (contagens) antes de confirmar; a importação substitui o cadastro numa única transação. | M | implementado | v1 | `test_import_code_from_scratch` |
-| RF-044 | Exportação seguida de importação reproduz exatamente o mesmo cadastro. | M | implementado | v1 | `test_code_export_import_roundtrip` |
-| RF-045 | Exportar CSV completo de todas as camadas: uma linha por sistema, incluindo camadas e componentes vazios, com ids e caixas do mapa ligadas. | M | implementado | pedido | `test_csv_exports` |
-| RF-046 | As 10 primeiras colunas do CSV seguem o formato aceito por "Importar CSV" do editor. | M | implementado | v1 | `test_csv_exports` |
-| RF-047 | Exportar CSV do mapa E2E (todas as caixas com caminho, tipo, posição e chaves, mais as relações). | S | implementado | v1 | `test_csv_exports` |
-| RF-048 | Importação e exportação também pela linha de comando (`import-code`, `export-code`, `export-csv`). | S | implementado | v1 | `test_example_bundle_imports` |
-| RF-049 | Carga completa pela planilha CSV do portal (10 colunas): substitui o cadastro, restaura acentos quebrados, descarta sistemas repetidos na mesma categoria, mantém os dados do projeto e mostra relatório (inclusive cobertura do mapa E2E) antes de confirmar. | M | implementado | pedido | `test_csvload.py` |
+| RF-040 | *v1:* Exportar a arquitetura inteira como código: pacote YAML `acd/v1` com projeto, tags, camadas → componentes → sistemas, casos de uso e o modelo E2E. Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | M | descontinuado | pedido | — |
+| RF-041 | *v1:* Opção de exportar o pacote com as imagens embutidas. Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | S | descontinuado | v1 | — |
+| RF-042 | *v1:* Importar um pacote YAML para montar qualquer arquitetura do zero; ids e tags podem ser omitidos ou referenciados por nome. Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | M | descontinuado | pedido | — |
+| RF-043 | Pré-visualizar a importação da planilha (contagens e relatório) antes de confirmar; a importação substitui o cadastro numa única transação. | M | implementado | v1 | `test_import_preview_and_full_replacement_keep_project_and_tag_colors` |
+| RF-044 | *v1:* Exportação seguida de importação reproduz exatamente o mesmo cadastro. Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | M | descontinuado | v1 | — |
+| RF-045 | Exportar a planilha completa: uma linha por sistema, incluindo camadas e componentes vazios, com ids, layout e ficha. | M | implementado | pedido | `test_import_preview_and_full_replacement_keep_project_and_tag_colors` |
+| RF-046 | A planilha antiga de 10 colunas continua importável (colunas reconhecidas pelo cabeçalho). | M | implementado | v1 | `test_legacy_ten_column_sheet_still_imports` |
+| RF-047 | *v1:* Exportar CSV do mapa E2E (todas as caixas com caminho, tipo, posição e chaves, mais as relações). Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | S | descontinuado | v1 | — |
+| RF-048 | *v1:* Importação e exportação também pela linha de comando (`import-code`, `export-code`, `export-csv`). Descontinuado: pacote YAML removido (D3); a planilha cobre (RF-110 a RF-115). | S | descontinuado | v1 | — |
+| RF-049 | Carga completa pela planilha: substitui o cadastro, restaura acentos quebrados, descarta sistemas repetidos no mesmo componente, mantém dados do projeto, casos de uso e cores das tags e mostra relatório antes de confirmar. | M | implementado | pedido | `test_sheet.py` |
 
 ## Cadastro e visões por camada — FT-07 a FT-14
 
@@ -96,20 +96,20 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-091 | Sem chave de IA configurada, o assistente responde em modo local mostrando o contexto encontrado. | S | implementado | legado | `test_rag_local_mode` |
 | RF-092 | Geração de descrição, site e ícone de um sistema por IA (editor/admin). | C | implementado | legado | manual |
 
-## v2 · Cadastro por planilha que desenha o mapa (planejado — ver docs/plano/PLANO-v2-cadastro-por-planilha.md)
+## v2 · Cadastro por planilha que desenha o mapa — FT-03, FT-06, FT-17, FT-18 (ver docs/plano/PLANO-v2-cadastro-por-planilha.md)
 
 | Id | Requisito | P | St | Or | Teste |
 |----|-----------|---|----|----|-------|
-| RF-100 | Manter apenas as tags Fixo, Móvel, Core e Transporte (renomeando Fixa e Transp.); excluir as demais e o tratamento especial de OBSOLETO. | M | planejado | pedido | — |
-| RF-101 | O mapa não desenha relações entre camadas e blocos (setas e rótulos removidos). | M | planejado | pedido | — |
-| RF-110 | A planilha CSV é o formato de cadastro: colunas identificadas pelo cabeçalho (inglês, com sinônimos em português), compatível com a planilha de 10 colunas. | M | planejado | pedido | — |
-| RF-111 | Colunas de layout de camada: Group Zone, Group Style (`camada`, `externo`, `barra`), Group Row/Column/Width/Height (grade de 12 colunas), Group Columns; todas opcionais, com padrão automático. | M | planejado | pedido | — |
-| RF-112 | Blocos dentro da camada (Block, Block Columns) e tamanho do componente (Category Width/Height). Identidade do componente: camada + bloco + nome. | M | planejado | pedido | — |
-| RF-113 | O mapa E2E é desenhado a partir do cadastro (sem YAML): zonas, camadas, blocos, componentes e sistemas, com níveis 0/1/2 e Auto. | M | planejado | pedido | — |
-| RF-114 | Exportação da planilha v2 com todas as colunas e ids; reimportar a exportação reproduz o mesmo cadastro e o mesmo desenho. | M | planejado | pedido | — |
-| RF-115 | A prévia da importação avisa sobreposição de camadas e colunas desconhecidas. | S | planejado | pedido | — |
-| RF-120 | Ficha do sistema: Purpose, Usage, Access URL, Access Instructions, Owner, Contact, Lifecycle Status (lista fixa), Documentation Links, Vendor, além de descrição e tags. | M | planejado | pedido | — |
-| RF-121 | Clicar num sistema (no mapa ou na busca) abre a ficha num painel sobre o mapa, que fecha com Esc ou clique fora. | M | planejado | pedido | — |
-| RF-122 | Editor/admin adiciona sistema a um componente pelo mapa; edita, move de componente e exclui pela ficha; a mudança grava no banco e aparece na planilha exportada. | M | planejado | pedido | — |
-| RF-130 | Ação "Nova arquitetura" (admin): baixa o backup e limpa cadastro e configurações, com confirmação explícita. | M | planejado | pedido | — |
-| RF-131 | Portal vazio orienta a primeira carga e oferece o modelo de planilha para baixar. | S | planejado | pedido | — |
+| RF-100 | Manter apenas as tags Fixo, Móvel, Core e Transporte (renomeando Fixa e Transp.); excluir as demais e o tratamento especial de OBSOLETO. Aplicado na planilha v2 de produção. | M | implementado | pedido | revisão da planilha v2 de produção |
+| RF-101 | O mapa não desenha relações entre camadas e blocos (setas e rótulos removidos). | M | implementado | pedido | manual |
+| RF-110 | A planilha CSV é o formato de cadastro: colunas identificadas pelo cabeçalho (inglês, com sinônimos em português), compatível com a planilha de 10 colunas. | M | implementado | pedido | `test_portuguese_headers_any_order_layout_and_details` |
+| RF-111 | Colunas de layout de camada: Group Zone, Group Style (`camada`, `externo`, `barra`), Group Row/Column/Width/Height (grade de **24 colunas**, linhas de 40 px), Group Columns; todas opcionais, com padrão automático. | M | implementado | pedido | `test_portuguese_headers_any_order_layout_and_details` |
+| RF-112 | Blocos dentro da camada (Block, Block Columns) e tamanho do componente (Category Width/Height). Identidade do componente: camada + bloco + nome. | M | implementado | pedido | `test_same_component_name_in_different_blocks_is_two_boxes` |
+| RF-113 | O mapa E2E é desenhado a partir do cadastro (sem YAML): zonas, camadas, blocos, componentes e sistemas, com níveis 0/1/2 e Auto. | M | implementado | pedido | manual (capturas 390/1440 px) |
+| RF-114 | Exportação da planilha v2 com todas as colunas e ids; reimportar a exportação reproduz o mesmo cadastro e o mesmo desenho. | M | implementado | pedido | `test_example_export_roundtrip_is_identical` |
+| RF-115 | A prévia da importação avisa sobreposição de camadas e colunas desconhecidas. | S | implementado | pedido | `test_overlapping_layers_warn` |
+| RF-120 | Ficha do sistema: Purpose, Usage, Access URL, Access Instructions, Owner, Contact, Lifecycle Status (lista fixa), Documentation Links, Vendor, além de descrição e tags. | M | implementado | pedido | `test_landscape_put_normalizes_style_and_lifecycle` |
+| RF-121 | Clicar num sistema (no mapa ou na busca) abre a ficha num painel sobre o mapa, que fecha com Esc ou clique fora. | M | implementado | pedido | manual |
+| RF-122 | Editor/admin adiciona sistema a um componente pelo mapa; edita, move de componente e exclui pela ficha; a mudança grava no banco e aparece na planilha exportada. | M | implementado | pedido | manual (criar pelo mapa → planilha exportada) |
+| RF-130 | Ação "Nova arquitetura" (admin): baixa o backup e limpa cadastro e configurações, com confirmação explícita. | M | implementado | pedido | `test_backup_and_reset_new_architecture` |
+| RF-131 | Portal vazio orienta a primeira carga e oferece o modelo de planilha para baixar. | S | implementado | pedido | `test_import_rejects_non_sheet_and_template_is_valid` + manual |

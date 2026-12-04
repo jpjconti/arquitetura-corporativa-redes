@@ -52,13 +52,13 @@ O CI (`.github/workflows/ci.yml`) roda os mesmos passos e constrói a imagem Doc
 - Interface em pt-BR; código e nomes de variáveis em inglês; comentários em português.
 - Frontend: componentes em `src/components/` (um por arquivo, export nomeado), Tailwind inline,
   `cn()` para classes condicionais, ícones `lucide-react`, animação `motion/react`.
-- Backend: rotas finas em `app/routers/`, regra de negócio em módulos (`landscape.py`, `bundle.py`,
-  `architecture.py`). SQLAlchemy 2 (`Mapped`, `mapped_column`).
+- Backend: rotas finas em `app/routers/`, regra de negócio em módulos (`landscape.py`, `sheet.py`).
+  SQLAlchemy 2 (`Mapped`, `mapped_column`).
 - Esquema só por migração Alembic, revisada à mão.
 - Ids de domínio continuam strings com prefixo (`g_`, `c_`, `t_`, `tag_`, `uc_`).
 - Todo arquivo de código começa com o cabeçalho `SPDX-License-Identifier: Apache-2.0`
   (Python: comentário `#`; TS/TSX/CJS: bloco `/** @license ... */`). Os geradores do C4 já o incluem.
-- Mapa E2E: cores e tamanhos de texto só pela paleta e pela escala tipográfica do design system
+- Mapa: cores e tamanhos de texto só pela paleta e pela escala tipográfica do design system
   (seção 5); nada de dimensionar texto para "encher" a caixa.
 
 ## Como criar uma funcionalidade (fluxo com agentes)
@@ -68,6 +68,7 @@ O CI (`.github/workflows/ci.yml`) roda os mesmos passos e constrói a imagem Doc
 3. Backend: modelo + migração → módulo de regra → rota → teste (sucesso, permissão, erro).
 4. Frontend: serviço em `src/services/` → componente → integração na visão; siga
    `docs/06-design-system.md` e confira em 390/768/1440 px.
-5. Atualize `docs/04-api.md` e, se mexer no formato YAML, `docs/05-arquitetura-como-codigo.md`.
+5. Atualize `docs/04-api.md` e, se mexer nas colunas da planilha, `docs/05-arquitetura-como-codigo.md`
+   (e `COLUMNS` em `app/sheet.py`, com teste em `test_sheet.py`).
 6. Rode lint, testes e build. Marque o requisito como `implementado`.
 7. Registre a mudança em `CHANGELOG.md` e, se mudar o estado do projeto, em `docs/STATUS.md`.

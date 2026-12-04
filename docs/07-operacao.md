@@ -83,8 +83,8 @@ O que muda em relação ao container:
    `Usuário administrador 'admin' criado.`
 5. **Verificar** — abra `https://<projeto>.vercel.app/api/health` (deve responder
    `{"status":"ok"}`) e depois a raiz, entrando com o administrador.
-6. **Carregar o cadastro** — no portal, com perfil editor ou admin: **Código → Importar código ou
-   planilha** → `.acd.yaml` ou a planilha `.csv` → conferir a prévia → **Substituir e importar**
+6. **Carregar o cadastro** — no portal, com perfil editor ou admin: **Planilha → Importar
+   planilha** → arquivo `.csv` → conferir a prévia → **Substituir e importar**
    (ver "Carga e manutenção do cadastro"). Alternativa, dados do portal antigo pela linha de
    comando, na sua máquina com o repositório clonado:
    ```bash
@@ -116,33 +116,32 @@ docker compose exec db pg_dump -U acd -d acd -Fc > backup-$(date +%F).dump
 docker compose exec -T db pg_restore -U acd -d acd --clean < backup.dump
 
 # portável (outra instância ou ambiente)
-docker compose exec app python -m app.cli export-code /tmp/arq.acd.yaml --images
-docker compose cp app:/tmp/arq.acd.yaml .
+docker compose exec app python -m app.cli export-csv /tmp/arquitetura.csv     # planilha
+docker compose exec app python -m app.cli export-json /tmp/backup.json        # tudo, com imagens
+docker compose cp app:/tmp/backup.json .
 ```
 
 ## Carga e manutenção do cadastro
 
-O mapa E2E desenha **caixas**; os **sistemas** vêm do cadastro. Cada componente do mapa tem a chave
-`portal:` com o título de uma **categoria** do cadastro, e mostra os sistemas dessa categoria. Com o
-cadastro vazio, o mapa aparece inteiro, mas todos os componentes ficam como lacuna (0 sistemas).
-
-Estrutura do cadastro: **grupo** (macro camada) → **categoria** (componente) → **sistema**, com
-**tags** (domínios, OBSOLETO etc.) nos sistemas. Só `admin` e `editor` alteram; `viewer` só lê.
+A **planilha** é o formato de cadastro e também define o desenho do mapa (formato em
+[`05-arquitetura-como-codigo.md`](./05-arquitetura-como-codigo.md)). Estrutura: **camada** (Group) →
+**bloco** opcional → **componente** (Category, uma caixa no mapa) → **sistema** (com a ficha) e **tags**.
+Só `admin` e `editor` alteram; `viewer` só lê.
 
 | Situação | Como fazer | Efeito |
 |----------|------------|--------|
-| Carga inicial a partir do portal antigo | `python -m app.cli import-firestore` com `DATABASE_URL` apontando para o banco (na Vercel: o valor de `DATABASE_URL_UNPOOLED`) | substitui o cadastro inteiro (inclui tags, casos de uso e imagens) |
-| Montar ou trocar tudo de uma vez, revisado como código | cabeçalho → **Código** → exportar `.acd.yaml`, editar, **Importar código** (mostra uma prévia antes de aplicar) | substitui o cadastro; se o arquivo tiver a seção `e2e`, salva também uma nova versão do mapa |
-| Carga completa por planilha | cabeçalho → **Código** → **Importar código ou planilha** → escolher o `.csv` (formato do "Export CSV") | substitui o cadastro; acentos `�` restaurados, repetidos descartados, dados do projeto mantidos; relatório antes de confirmar |
-| Acréscimo por planilha | **Edit** → **Import CSV** | acrescenta grupos, categorias e sistemas ao que já existe |
-| Ajustes do dia a dia | **Edit** → adicionar grupo, categoria, sistema ou tag; clicar num item para editar | grava na hora; se outra pessoa salvou antes, o portal avisa (conflito) |
-| Mudar o desenho do mapa | **Edit** → **Mapa E2E · código do modelo** → Validar → Salvar versão | nova versão do mapa (com autor e histórico) |
-| Ligar um componente do mapa a uma categoria | no código do modelo, `portal: TÍTULO DA CATEGORIA` (ignora maiúsculas, acentos e espaços) | os sistemas da categoria passam a aparecer na caixa |
+| Carga completa ou mudança grande | **Planilha → Exportar planilha**, editar, **Importar planilha** (prévia antes de aplicar) | substitui camadas, componentes, sistemas e tags; projeto, casos de uso e cores das tags ficam |
+| Começar do zero | **Planilha → Baixar modelo vazio** | modelo com todas as colunas e uma linha de exemplo |
+| Mudar o desenho | colunas de layout na planilha (Group Zone/Style/Row/Column/Width/Height/Columns, Block, Category Width/Height) e reimportar | o mapa é refeito na hora |
+| Cadastrar ou ajustar um sistema | no mapa: selecione o componente → **Adicionar sistema em …**; ou clique no sistema → **Editar** (mover, excluir) | grava na hora e sai na próxima exportação |
+| Ajustes de camada, componente e tags | **Edit** (área de manutenção) | grava na hora; conflito avisado se outra pessoa salvou antes |
+| Outra arquitetura | **Edit → Nova arquitetura** (admin): baixar backup, digitar `APAGAR TUDO`, apagar; depois importar a nova planilha | cadastro, casos de uso, imagens e configurações apagados; usuários ficam |
 
-Depois de qualquer carga, confira a prévia da importação e a lista em **Macro camadas**: o que estiver
-em rosa é lacuna (categoria sem sistemas) ou `portal:` sem categoria correspondente (a validação em
-Editar → Mapa E2E conta quantos são). Exportações (`.acd.yaml`, CSV) servem de backup antes de
-cargas que substituem o cadastro.
+Linha de comando (dentro do container ou com `DATABASE_URL` apontando para o banco):
+`import-csv planilha.csv`, `export-csv saida.csv`, `template modelo.csv`, `export-json backup.json`.
+
+**Produção (04/12/2026):** a carga é a `planilha-v2.csv`, gerada a partir da planilha do time e do
+desenho antigo (ver `docs/STATUS.md`).
 
 ## Migração do portal antigo (Firebase)
 
@@ -158,11 +157,5 @@ docker compose exec app python -m app.cli check-encoding     # lista textos com 
 - Alternativa sem rede para o Firestore: exporte o JSON pelo portal antigo e use `import-json`.
 - Depois de validar, **feche as regras do Firestore** (leitura e escrita públicas) ou desative o
   projeto Firebase.
-- Os acentos corrompidos (`�`) vieram de uma importação antiga com codificação errada; o byte
-  original foi perdido. Corrija pelo editor ou por um JSON/YAML revisado.
-
-## Mapa E2E
-
-O primeiro boot grava `architecture/e2e.arch.yaml` como versão 1. Depois disso o modelo vive no
-banco (versões). Para versionar no Git, baixe pelo botão `.yaml` do editor ou
-`GET /api/architecture/e2e/export` e faça commit do arquivo.
+- Os acentos corrompidos (`�`) vieram de uma importação antiga com codificação errada; a importação
+  da planilha restaura a maioria automaticamente.
