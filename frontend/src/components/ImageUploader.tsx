@@ -1,3 +1,8 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState, useRef } from "react";
 import { Upload, Image as ImageIcon, Trash2, Link } from "lucide-react";
 import { cn } from "../lib/utils";

@@ -21,7 +21,15 @@ npm ci
 npm run dev                                 # http://localhost:3000, /api vai para :8000
 ```
 
-Para servir o build pelo backend (como no container): `npm run build && cp -r dist ../backend/static`.
+Para servir o build pelo backend (como no container e na Vercel): `npm run build && cp -r dist ../backend/static`.
+
+**Dependências Python.** A lista de produção fica em `requirements.txt` **na raiz** (a Vercel exige o
+arquivo lá e não aceita `-r`); `backend/requirements.txt` só aponta para ele e
+`backend/requirements-dev.txt` acrescenta as ferramentas de teste. Adicione pacotes na raiz.
+
+**Simular a Vercel localmente.** Na raiz: rode o `buildCommand` do `vercel.json`, depois
+`VERCEL=1 DATABASE_URL=postgres://... uvicorn index:app` (banco vazio: a aplicação aplica as
+migrações e cria o administrador de `ADMIN_USERNAME`/`ADMIN_PASSWORD`).
 
 ## Testes e qualidade
 
@@ -29,8 +37,8 @@ Para servir o build pelo backend (como no container): `npm run build && cp -r di
 cd backend
 createdb acd_test                            # uma vez
 export TEST_DATABASE_URL=postgresql+psycopg://acd:<senha>@localhost:5432/acd_test
-ruff check app tests
-pytest -q                                    # recria o esquema via Alembic a cada sessão
+ruff check app tests                         # alembic/versions fica fora do lint (gerado)
+pytest -q                                    # recria o esquema via Alembic a cada sessão (24 testes)
 
 cd ../frontend
 npm run lint                                 # tsc --noEmit
@@ -48,6 +56,10 @@ O CI (`.github/workflows/ci.yml`) roda os mesmos passos e constrói a imagem Doc
   `architecture.py`). SQLAlchemy 2 (`Mapped`, `mapped_column`).
 - Esquema só por migração Alembic, revisada à mão.
 - Ids de domínio continuam strings com prefixo (`g_`, `c_`, `t_`, `tag_`, `uc_`).
+- Todo arquivo de código começa com o cabeçalho `SPDX-License-Identifier: Apache-2.0`
+  (Python: comentário `#`; TS/TSX/CJS: bloco `/** @license ... */`). Os geradores do C4 já o incluem.
+- Mapa E2E: cores e tamanhos de texto só pela paleta e pela escala tipográfica do design system
+  (seção 5); nada de dimensionar texto para "encher" a caixa.
 
 ## Como criar uma funcionalidade (fluxo com agentes)
 
@@ -58,3 +70,4 @@ O CI (`.github/workflows/ci.yml`) roda os mesmos passos e constrói a imagem Doc
    `docs/06-design-system.md` e confira em 390/768/1440 px.
 5. Atualize `docs/04-api.md` e, se mexer no formato YAML, `docs/05-arquitetura-como-codigo.md`.
 6. Rode lint, testes e build. Marque o requisito como `implementado`.
+7. Registre a mudança em `CHANGELOG.md` e, se mudar o estado do projeto, em `docs/STATUS.md`.

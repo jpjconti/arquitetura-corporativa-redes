@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Ponto de entrada da Vercel (Python runtime).
 
 A Vercel procura uma instância `FastAPI` chamada `app` em `index.py` na raiz. A aplicação

@@ -36,6 +36,9 @@ se o banco não tiver usuários; depois disso, as variáveis são ignoradas.
 
 ## Vercel (alternativa serverless) — RNF-005
 
+> **Situação em 04/12/2026:** é a produção atual (projeto ligado à `main`, Neon conectado, deploy
+> automático). Pendente: a carga do cadastro (passo 6). Ver `docs/STATUS.md`.
+
 Na Vercel não há container: o FastAPI vira uma única Vercel Function (Fluid compute) e o
 Postgres vem do Marketplace (Neon). O repositório já traz o necessário:
 
@@ -80,7 +83,10 @@ O que muda em relação ao container:
    `Usuário administrador 'admin' criado.`
 5. **Verificar** — abra `https://<projeto>.vercel.app/api/health` (deve responder
    `{"status":"ok"}`) e depois a raiz, entrando com o administrador.
-6. **Trazer os dados do portal antigo** (opcional) — na sua máquina, com o repositório clonado:
+6. **Carregar o cadastro** — no portal, com perfil editor ou admin: **Código → Importar código ou
+   planilha** → `.acd.yaml` ou a planilha `.csv` → conferir a prévia → **Substituir e importar**
+   (ver "Carga e manutenção do cadastro"). Alternativa, dados do portal antigo pela linha de
+   comando, na sua máquina com o repositório clonado:
    ```bash
    cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
    export DATABASE_URL='<valor de DATABASE_URL_UNPOOLED copiado da Vercel/Neon>'
@@ -133,7 +139,7 @@ Estrutura do cadastro: **grupo** (macro camada) → **categoria** (componente) �
 | Mudar o desenho do mapa | **Edit** → **Mapa E2E · código do modelo** → Validar → Salvar versão | nova versão do mapa (com autor e histórico) |
 | Ligar um componente do mapa a uma categoria | no código do modelo, `portal: TÍTULO DA CATEGORIA` (ignora maiúsculas, acentos e espaços) | os sistemas da categoria passam a aparecer na caixa |
 
-Depois de qualquer carga, abra o mapa em **Cobertura** e a lista em **Macro camadas**: o que estiver
+Depois de qualquer carga, confira a prévia da importação e a lista em **Macro camadas**: o que estiver
 em rosa é lacuna (categoria sem sistemas) ou `portal:` sem categoria correspondente (a validação em
 Editar → Mapa E2E conta quantos são). Exportações (`.acd.yaml`, CSV) servem de backup antes de
 cargas que substituem o cadastro.

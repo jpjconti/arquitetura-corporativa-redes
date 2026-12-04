@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """RF-049: carga completa pela planilha CSV do portal (conversão, acentos, repetidos, projeto preservado)."""
 
 from app.csvload import from_csv, is_csv

@@ -26,8 +26,8 @@ para as chamadas). Perfis: **L** leitura, **E** editor, **A** admin; "—" = pú
 | `GET /architecture/e2e/export` | L | YAML para download |
 | `GET /export/code[?images=true]` | L | pacote `acd/v1` (YAML) |
 | `GET /export/csv[?scope=landscape\|e2e]` | L | CSV UTF-8 com BOM |
-| `POST /import/code/preview` | E | corpo `text/plain` (YAML) → contagens; 422 inválido |
-| `POST /import/code` | E | substitui o cadastro (e cria versão do E2E se houver `e2e`) |
+| `POST /import/code/preview` | E | corpo `text/plain` com o YAML `acd/v1` **ou** a planilha CSV do portal → `{layers, components, systems, tags, useCases, e2e, report}`; 422 inválido. `report`: `format` (`yaml`/`csv`); no CSV também `rows`, `accentsFixed`, `accentsUnresolved`, `duplicates[{line, layer, component, system, droppedTags}]`; sem `e2e` no arquivo, `e2eKeysWithoutCategory` e `categoriesWithoutBox` (cobertura do mapa atual) |
+| `POST /import/code` | E | mesmo corpo; substitui o cadastro numa transação (e cria versão do E2E se houver `e2e`); sem a seção `project` (sempre o caso do CSV) mantém os dados atuais do projeto |
 | `GET /ai/status` | L | `{gemini, openai}` configurados |
 | `POST /rag/chat` | L | `{message, history[]}` → `{response, strategy}` |
 | `POST /ai/tool-details` | E | `{name}` → `{description, website}`; 503 sem chave |

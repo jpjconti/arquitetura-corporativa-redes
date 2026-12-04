@@ -4,8 +4,12 @@ Portal de arquitetura **Cross Domain**: cataloga macro camadas, componentes e si
 desenha o **mapa E2E navegável a partir de código** (zoom semântico e níveis 0/1/2) e importa e
 exporta **a arquitetura inteira como código (YAML) e CSV**.
 
-Monolito em um container: **FastAPI** (API + frontend React estático) e **PostgreSQL**.
-Sucessor do portal em Firebase ([jpjconti/arquietetura-corporativa](https://github.com/jpjconti/arquietetura-corporativa)).
+Monolito: **FastAPI** (API + frontend React estático) e **PostgreSQL**, em container ou na Vercel
+com Neon (produção atual). Sucessor do portal em Firebase
+([jpjconti/arquietetura-corporativa](https://github.com/jpjconti/arquietetura-corporativa)).
+
+**Estado atual:** versão 1.1 publicada na Vercel; cadastro de produção aguardando a carga completa.
+Detalhes em [`docs/STATUS.md`](docs/STATUS.md) e histórico em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Subir em 1 minuto
 
@@ -18,10 +22,12 @@ open http://localhost:8000        # entre com ADMIN_USERNAME / ADMIN_PASSWORD
 Para publicar na **Vercel** (FastAPI serverless + Neon Postgres), siga o passo a passo em
 [`docs/07-operacao.md`](docs/07-operacao.md#vercel-alternativa-serverless--rnf-005).
 
-Trazer os dados do portal antigo:
+Carregar o cadastro: no portal, **Código → Importar código ou planilha** com um pacote
+`.acd.yaml` ou a planilha `.csv` (carga completa, com prévia). Pela linha de comando:
 
 ```bash
-docker compose exec app python -m app.cli import-firestore
+docker compose exec app python -m app.cli import-code /caminho/planilha.csv   # ou .acd.yaml
+docker compose exec app python -m app.cli import-firestore                     # dados do portal antigo
 ```
 
 Ou montar uma arquitetura do zero a partir de código:
@@ -44,6 +50,7 @@ docker compose exec app python -m app.cli import-code /tmp/arquitetura-exemplo.a
 ## Documentação
 
 - [`AGENTS.md`](./AGENTS.md): guia para agentes de IA e para quem vai desenvolver.
+- [`docs/STATUS.md`](./docs/STATUS.md): estado atual, ambientes e próximos passos.
 - [`docs/`](./docs/README.md): visão geral, arquitetura, dados, API, formato do código,
   **design system**, operação, desenvolvimento, **requisitos** (RF/RNF) e **funcionalidades** (FT).
 

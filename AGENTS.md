@@ -18,14 +18,20 @@ Sobre esse cadastro o portal oferece: um **mapa E2E navegável** gerado a partir
 visões por camada (lista, cards, heatmap, flow map, C4), casos de uso, classificações por tag,
 assistente RAG e **importação/exportação de toda a arquitetura como código** e CSV.
 
-É um **monolito em um único container**: FastAPI serve a API em `/api` e o build estático do
-React em `/`. Os dados ficam em **PostgreSQL**. Não há Firebase.
+É um **monolito**: FastAPI serve a API em `/api` e o build estático do React em `/`. Os dados ficam
+em **PostgreSQL**. Não há Firebase. Roda em container (Docker Compose) ou na **Vercel** com Neon
+Postgres, que é a produção atual (ver `docs/adr/ADR-004-deploy-vercel-neon.md`).
+
+**Estado atual, pendências e decisões abertas:** [`docs/STATUS.md`](docs/STATUS.md). Histórico:
+[`CHANGELOG.md`](CHANGELOG.md). Leia os dois antes de começar.
 
 ## Mapa do repositório
 
 ```
 AGENTS.md                  este guia (fonte de verdade para agentes)
 README.md                  início rápido para pessoas
+CHANGELOG.md               histórico de versões
+docs/STATUS.md             estado atual do projeto, ambientes e próximos passos
 architecture/e2e.arch.yaml modelo do mapa E2E (semente do banco no primeiro boot)
 examples/                  pacotes acd/v1 de exemplo
 backend/                   FastAPI + SQLAlchemy 2 + Alembic
@@ -33,6 +39,9 @@ backend/                   FastAPI + SQLAlchemy 2 + Alembic
   app/models.py            tabelas
   app/landscape.py         JSON do frontend <-> tabelas (assemble/sync)
   app/bundle.py            arquitetura como código (YAML acd/v1) e CSV
+  app/csvload.py           carga completa pela planilha CSV (acentos, repetidos, relatório)
+  app/migrate.py           migrações chamadas pela aplicação (Vercel), com trava no banco
+  app/config.py            variáveis de ambiente; ajustes automáticos quando VERCEL=1
   app/architecture.py      validação e versões do modelo E2E
   app/security.py          senhas Argon2, sessões, perfis, throttle de login
   app/rag.py               RAG e IA (Gemini/OpenAI, chaves só no servidor)
@@ -43,14 +52,20 @@ backend/                   FastAPI + SQLAlchemy 2 + Alembic
 frontend/                  React 19 + TypeScript + Vite + Tailwind 4
   src/App.tsx              SPA principal (grande; mude com cuidado)
   src/components/          um componente por arquivo
-  src/components/E2EMap.tsx     mapa E2E (casca React)
-  src/e2emap/engine.ts          motor do mapa (modelo, layout, SVG, zoom)
+  src/components/E2EMap.tsx     mapa E2E (casca React, somente leitura)
+  src/components/E2ELayerTree.tsx  lista "Macro camadas" da barra lateral ligada ao mapa
+  src/components/E2EModelEditor.tsx editor do código do modelo (Editar → Mapa E2E)
+  src/components/CodeTransferMenu.tsx menu Código: exportar e importar YAML ou planilha
+  src/e2emap/engine.ts          motor do mapa (modelo, layout, SVG, zoom, tipografia)
+  src/e2emap/e2emap.css         paleta do mapa
+  src/e2emap/bridge.ts          ponte mapa ↔ barra lateral (modelo, seleção, go)
   src/services/api.ts      persistência via API (mesmo contrato do antigo firebase.ts)
   src/services/auth.ts     sessão do usuário e perfis
   src/hooks/useLandscape.ts estado central do cadastro
 docs/                      documentação (ver docs/README.md)
 Dockerfile, docker-compose.yml, .env.example
-index.py, vercel.json, requirements.txt, .python-version   deploy na Vercel (docs/07-operacao.md)
+requirements.txt           dependências Python de produção (fonte única; a Vercel lê daqui)
+index.py, vercel.json, .python-version, .vercelignore   deploy na Vercel (docs/07-operacao.md)
 ```
 
 ## Como funciona (fluxos principais)
@@ -65,9 +80,13 @@ index.py, vercel.json, requirements.txt, .python-version   deploy na Vercel (doc
 3. **Mapa E2E**: `E2EMap` busca `GET /api/architecture/e2e` (YAML versionado), o motor
    (`engine.ts`) valida, calcula o layout em grid e liga cada capacidade aos sistemas do
    cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acento ou espaços).
-   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom.
+   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. O mapa é só leitura; a
+   lista em **Macro camadas** (barra lateral) navega por ele via `bridge.ts`, e o YAML é editado em
+   **Editar → Mapa E2E**. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
 4. **Arquitetura como código**: `GET /api/export/code` gera o pacote YAML `acd/v1` com tudo;
    `POST /api/import/code` substitui o cadastro (e cria nova versão do mapa, se vier `e2e`).
+   O mesmo endpoint aceita a **planilha CSV** do portal (`app/csvload.py`), com prévia e
+   relatório; sem seção `project`, mantém os dados atuais do projeto.
    `GET /api/export/csv` (camadas) e `?scope=e2e` (caixas e relações do mapa).
 
 ## Comandos
@@ -125,7 +144,8 @@ cd frontend && npm run lint && npm run build
 - Requisito e ficha de funcionalidade atualizados (status `implementado`).
 - Testes novos passando; lint e build limpos; migração revisada, se houver.
 - Telas conferidas em celular e desktop.
-- `docs/04-api.md` atualizado para rotas novas; `CHANGELOG` na descrição do PR.
+- `docs/04-api.md` atualizado para rotas novas; entrada no `CHANGELOG.md` (e na descrição do PR).
+- `docs/STATUS.md` atualizado quando a mudança altera ambientes, dados, pendências ou decisões.
 
 ## Onde está o quê na documentação
 
@@ -137,7 +157,9 @@ cd frontend && npm run lint && npm run build
 | Rotas da API | `docs/04-api.md` |
 | Formato YAML (pacote e mapa) e CSV | `docs/05-arquitetura-como-codigo.md` |
 | Cores, tipografia, componentes, responsividade | `docs/06-design-system.md` |
-| Deploy, backup, migração do Firebase | `docs/07-operacao.md` |
+| Deploy (container e Vercel), carga do cadastro, backup | `docs/07-operacao.md` |
+| Estado atual e próximos passos | `docs/STATUS.md` |
+| Histórico de versões | `CHANGELOG.md` |
 | Ambiente de desenvolvimento e convenções | `docs/08-desenvolvimento.md` |
 | Requisitos funcionais e não funcionais | `docs/requisitos/` |
 | Especificação de cada funcionalidade | `docs/funcionalidades/` |

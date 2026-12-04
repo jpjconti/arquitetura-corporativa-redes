@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Importação e exportação da arquitetura como código (YAML) e CSV."""
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status

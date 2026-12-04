@@ -1,3 +1,8 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { Maximize2, Minimize2 } from 'lucide-react';

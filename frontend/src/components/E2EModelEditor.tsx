@@ -1,4 +1,9 @@
 /**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Editor do código do mapa E2E (YAML), na área "Editar" do portal.
  * Valida contra o cadastro atual, salva uma nova versão, baixa o arquivo e mostra o histórico.
  */

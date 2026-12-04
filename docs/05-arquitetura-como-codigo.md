@@ -102,6 +102,16 @@ Validação (navegador e servidor): `elements` obrigatório; ids únicos e váli
 A ligação `portal:` ignora maiúsculas, acentos e espaços repetidos. Uma caixa vertical alta
 (altura > 3 × largura, como o barramento) recebe rótulo girado automaticamente.
 
+> **Atenção às vírgulas.** Numa lista em linha (`portal: [A, B]`), a vírgula separa itens. Título de
+> categoria com vírgula precisa de aspas: `portal: ["GENERIC CONNECTOR (RESTCONF, NETCONF, CLI)", LEGACY CONNECTOR (EMS)]`.
+> Sem aspas, o título é quebrado e a caixa fica sem sistemas (foi o caso até 03/12/2026).
+
+**Convenção de categorias por domínio (Automated Resource).** Cada domínio autônomo tem categorias
+próprias, com o nome do domínio no fim: `CONTROLLER DOMAIN <D>` e `MCP DOMAIN <D>` (caixa do
+controlador, junto com a categoria histórica do controlador), `EMS DOMAIN <D>`, `DATA LAYER DOMAIN <D>`
+e `DIGITAL TWIN DOMAIN <D>`, com `<D>` = `FIXED`, `RAN`, `CORE & PLATAFORMAS`, `TRANSPORT`, `CLOUD`.
+Assim um sistema cadastrado num domínio não aparece nos outros.
+
 ## 3. CSV
 
 **Camadas** (`GET /api/export/csv`, `export-csv`): uma linha por sistema; componentes e camadas sem
@@ -120,11 +130,29 @@ Categories, At; depois uma linha em branco e a lista de relações (From, To, La
 
 Ambos em UTF-8 com BOM (abre com acentos no Excel), todos os campos entre aspas.
 
+**Carga completa pela planilha (RF-049).** O mesmo CSV de camadas (só as 10 primeiras colunas são
+lidas) pode ser importado em **Código → Importar código ou planilha**: vira um pacote `acd/v1` e
+substitui o cadastro. Regras da conversão (`app/csvload.py`):
+
+| Situação na planilha | Resultado |
+|----------------------|-----------|
+| Linha com `Tool Name` vazio | componente sem sistemas (lacuna) |
+| Mesmo sistema duas vezes na mesma categoria (ignora maiúsculas e espaços) | fica a primeira linha; as outras vão para o relatório, com as tags que seriam perdidas |
+| Texto com `�` (acento perdido numa exportação antiga) | restaurado palavra a palavra: vocabulário da própria planilha → dicionário de português (`pyspellchecker`) → tabela manual; o que não resolver aparece no relatório |
+| Tags | lista separada por vírgula; tags só de linhas descartadas não são criadas |
+| Group Size / Category Size | viram `size` |
+| Dados do projeto | não existem no CSV: os atuais são mantidos |
+
+O relatório da prévia também mostra as caixas do mapa sem categoria e as categorias que não
+aparecem no mapa. Para revisar a conversão antes, use `csv-to-code` (abaixo), que grava o pacote
+com o relatório em comentários.
+
 ## 4. Linha de comando
 
 ```bash
 python -m app.cli export-code arquitetura.acd.yaml [--images]
-python -m app.cli import-code arquitetura.acd.yaml
+python -m app.cli import-code arquitetura.acd.yaml        # também aceita planilha.csv
+python -m app.cli csv-to-code planilha.csv -o carga.acd.yaml [--e2e ../architecture/e2e.arch.yaml]
 python -m app.cli export-csv camadas.csv
 python -m app.cli export-csv mapa.csv --scope e2e
 ```

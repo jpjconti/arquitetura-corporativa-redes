@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Linha de comando de administração.
 
     python -m app.cli create-user --role admin joao

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Assistente RAG e geração de conteúdo por IA, agora rodando no servidor.
 
 Adaptado do antigo rag_backend.py. Diferenças:

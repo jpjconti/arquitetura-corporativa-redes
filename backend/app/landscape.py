@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Conversão entre o JSON `LandscapeData` do frontend e as tabelas relacionais.
 
 `assemble()` monta o JSON a partir do banco; `sync()` grava um JSON completo numa única

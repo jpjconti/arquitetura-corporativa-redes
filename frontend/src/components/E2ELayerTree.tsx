@@ -1,4 +1,9 @@
 /**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Árvore "Macro camadas" da barra lateral quando a página inicial (mapa E2E) está aberta:
  * macro camada → blocos e componentes. Clicar leva o mapa até o elemento.
  */

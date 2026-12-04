@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Modelo YAML do mapa E2E: validação e versionamento.
 
 A validação aqui espelha a do frontend (frontend/src/e2emap/model.ts) para que um modelo

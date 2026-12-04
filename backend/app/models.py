@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Modelo relacional que substitui o documento único do Firestore.
 
 Antes: `landscapes/default` (um JSON com tudo) + `landscape_images/{id}`.

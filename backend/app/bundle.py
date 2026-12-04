@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Arquitetura como código: a arquitetura inteira em um único YAML, e o CSV de todas as camadas.
 
 Formato do pacote (apiVersion acd/v1):

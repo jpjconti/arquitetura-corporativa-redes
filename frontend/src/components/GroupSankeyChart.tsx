@@ -1,3 +1,8 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState } from "react";
 import { Category, Tool, Tag } from "../types";
 import { ArrowRight, Workflow, Layers, Settings, Tag as TagIcon } from "lucide-react";

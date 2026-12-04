@@ -1,3 +1,7 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
 const fs = require('fs');
 
 const code = `import React, { useState, useRef, useEffect, useMemo } from "react";
@@ -707,4 +711,4 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
 };
 `
 
-fs.writeFileSync('src/components/C4DiagramBuilder.tsx', code);
+fs.writeFileSync('src/components/C4DiagramBuilder.tsx', '/**\n * @license\n * SPDX-License-Identifier: Apache-2.0\n */\n\n' + code);

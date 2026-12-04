@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Os testes rodam contra um Postgres real (TEST_DATABASE_URL), com o esquema criado pelas migrações."""
 
 import os

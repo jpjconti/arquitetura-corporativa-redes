@@ -21,28 +21,29 @@ sistema vive, com quem conversa e por qual interface.
 
 | Visão | O que mostra | Ficha |
 |-------|--------------|-------|
-| Arquitetura E2E | Cabeçalho do projeto + mapa navegável com níveis 0/1/2 e camadas de leitura | FT-03, FT-04, FT-05 |
+| Arquitetura E2E | Card do projeto + mapa navegável (modo Auto, níveis 0/1/2); lista em Macro camadas na barra lateral | FT-03 |
 | Macro camadas | Por camada: componentes (lista/cards e matriz de tags), heatmap, flow map, C4 | FT-07, FT-08, FT-09 |
 | Casos de uso | Fluxos com Mermaid ou imagem | FT-10 |
 | Classificações | Relatório por tag | FT-11 |
 | Documentação | Guia conceitual embutido | FT-14 |
-| Editor | Manutenção do cadastro (editor/admin) | FT-13 |
+| Editor | Manutenção do cadastro e do código do mapa E2E (editor/admin) | FT-13, FT-05 |
 
 ## Perfis
 
 | Perfil | Pode |
 |--------|------|
-| Leitura | ver tudo, exportar código/CSV/imagens, usar o assistente RAG, pré-visualizar o modelo E2E |
-| Editor | o que leitura faz + editar cadastro, salvar o modelo E2E, importar código |
+| Leitura | ver tudo, exportar código/CSV/imagens, usar o assistente RAG, validar o modelo E2E |
+| Editor | o que leitura faz + editar cadastro, salvar o modelo E2E, importar código ou planilha (carga completa) |
 | Admin | o que editor faz + administrar usuários |
 
 ## O que mudou em relação ao portal anterior
 
-| Antes (Firebase) | Agora (v1) |
+| Antes (Firebase) | Agora (v1.x) |
 |------------------|------------|
 | Firestore com regras de leitura e escrita públicas | Postgres atrás de uma API que exige login |
 | Senha fixa no JavaScript publicado | Usuários no banco, Argon2, sessões por cookie HttpOnly, perfis |
 | Chave do Gemini embutida no navegador | Chaves só no servidor |
 | E2E como imagem estática | Mapa gerado de YAML, com zoom semântico e níveis 0/1/2 |
 | Documento único sem controle de concorrência | Tabelas relacionais, revisão e conflito, auditoria |
-| Deploy na Vercel divergente do GitHub | Um container construído a partir do repositório |
+| Deploy na Vercel divergente do GitHub | Deploy a partir do repositório: container (Docker Compose) ou Vercel + Neon |
+| Carga manual item a item | Carga completa por pacote `acd/v1` ou pela planilha CSV, com prévia e relatório |

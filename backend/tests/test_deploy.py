@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """RNF-005/RNF-006: configuração para a Vercel (URL do Neon, migrações na inicialização)."""
 
 from sqlalchemy import text

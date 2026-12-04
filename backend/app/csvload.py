@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Carga completa a partir da planilha (CSV) exportada pelo portal.
 
 Converte o CSV de 10 colunas (Group, Group Description, Group Size, Category, Category Description,

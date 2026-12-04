@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Senhas (Argon2), sessões por cookie HttpOnly e dependências de autorização."""
 
 import hashlib

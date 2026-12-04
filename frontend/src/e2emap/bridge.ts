@@ -1,4 +1,9 @@
 /**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Ponte entre o mapa E2E e o restante da interface (ex.: a árvore "Macro camadas" da barra
  * lateral). O mapa publica o modelo e a seleção; quem estiver fora dele navega com `go`.
  */

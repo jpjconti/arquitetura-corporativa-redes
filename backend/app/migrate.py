@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Migrações Alembic chamadas de dentro da aplicação.
 
 Usado na Vercel (e em qualquer ambiente sem passo de subida), onde várias instâncias podem

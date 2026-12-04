@@ -28,17 +28,17 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-023 | Seletor de nível independente do zoom: **Auto**, **0 Camadas**, **1 Componentes**, **2 Sistemas**. | M | implementado | pedido | manual |
 | RF-024 | Clicar numa caixa leva a câmera até ela, destaca suas relações e esmaece o resto (modo foco). | M | implementado | pedido | manual |
 | RF-025 | Trilha de navegação (E2E › camada › bloco › componente) com retorno a qualquer nível; Esc e "↑ Nível" sobem um nível. | M | implementado | v1 | manual |
-| RF-026 | O mapa ocupa toda a largura da página inicial (sem painel lateral). A lista navegável fica em **Macro camadas**, na barra lateral: macro camada → blocos → componentes, com cobertura (cobertos/total) e número de sistemas; clicar leva o mapa até o elemento e a seleção no mapa abre o caminho na lista. | M | implementado | v1.1 | manual |
+| RF-026 | O mapa ocupa toda a largura da página inicial (sem painel lateral). A lista navegável fica em **Macro camadas**, na barra lateral: macro camada → blocos → componentes, com cobertura (cobertos/total) e número de sistemas; clicar leva o mapa até o elemento e a seleção no mapa abre o caminho na lista. | M | implementado | pedido | manual |
 | RF-027 | Cada caixa tem link direto pela URL (`#id`) que abre o mapa já focado nela. | S | implementado | v1 | manual |
 | RF-028 | Componentes ligam-se aos sistemas do cadastro pela chave `portal:` (título da categoria, sem diferenciar caixa, acentos e espaços). | M | implementado | v1 | `test_csv_exports` |
-| RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado na validação do modelo (Editar → Mapa E2E) e aparece como lacuna (rosa) no mapa e na lista. | S | implementado | v1.1 | manual |
-| RF-030 | Camadas de leitura (Cobertura, Obsolescência, Domínio) sobre o desenho. **Retiradas da interface na v1.1** a pedido (a barra poluía o mapa); o motor mantém o suporte para uso futuro. | C | removido | v1.1 | — |
+| RF-029 | Componente cuja chave `portal:` não existe no cadastro é sinalizado na validação do modelo (Editar → Mapa E2E) e aparece como lacuna (rosa) no mapa e na lista. | S | implementado | pedido | manual |
+| RF-030 | Camadas de leitura (Cobertura, Obsolescência, Domínio) sobre o desenho. **Retiradas da interface a pedido em 03/12/2026** (a barra poluía o mapa); o motor mantém o suporte para uso futuro. | C | descontinuado | pedido | — |
 | RF-031 | Editor do modelo no portal (Editar → Mapa E2E) com validação contra o cadastro antes de salvar. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-032 | Cada gravação do modelo cria uma versão com autor, data e comentário; histórico consultável. | M | implementado | v1 | `test_architecture_model_versions` |
 | RF-033 | Gravação do modelo detecta edição concorrente (versão base diferente → conflito). | M | implementado | v1 | `test_architecture_model_versions` |
-| RF-034 | Leitura pode pré-visualizar mudanças no modelo, mas não salvar. | M | implementado | v1 | `test_viewer_cannot_write` |
+| RF-034 | Leitura pode validar mudanças no modelo (Editar → Mapa E2E), mas não salvar. | M | implementado | v1 | `test_viewer_cannot_write` |
 | RF-035 | Casos de uso desenhados como caminhos sobre o mapa. | C | planejado | v1 | — |
-| RF-036 | A página inicial mostra o card do projeto no topo e, logo abaixo, o mapa E2E em modo **Auto**, em toda a largura. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | v1.1 | manual |
+| RF-036 | A página inicial mostra o card do projeto no topo e, logo abaixo, o mapa E2E em modo **Auto**, em toda a largura. O código do modelo é editado em **Editar → Mapa E2E · código do modelo**, não sobre o mapa. | M | implementado | pedido | manual |
 
 ## Arquitetura como código e CSV — FT-06
 
@@ -53,7 +53,7 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-046 | As 10 primeiras colunas do CSV seguem o formato aceito por "Importar CSV" do editor. | M | implementado | v1 | `test_csv_exports` |
 | RF-047 | Exportar CSV do mapa E2E (todas as caixas com caminho, tipo, posição e chaves, mais as relações). | S | implementado | v1 | `test_csv_exports` |
 | RF-048 | Importação e exportação também pela linha de comando (`import-code`, `export-code`, `export-csv`). | S | implementado | v1 | `test_example_bundle_imports` |
-| RF-049 | Carga completa pela planilha CSV do portal (10 colunas): substitui o cadastro, restaura acentos quebrados, descarta sistemas repetidos na mesma categoria, mantém os dados do projeto e mostra relatório (inclusive cobertura do mapa E2E) antes de confirmar. | M | implementado | v1.1 | `test_csvload.py` |
+| RF-049 | Carga completa pela planilha CSV do portal (10 colunas): substitui o cadastro, restaura acentos quebrados, descarta sistemas repetidos na mesma categoria, mantém os dados do projeto e mostra relatório (inclusive cobertura do mapa E2E) antes de confirmar. | M | implementado | pedido | `test_csvload.py` |
 
 ## Cadastro e visões por camada — FT-07 a FT-14
 
@@ -63,7 +63,7 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-061 | Editor (perfil editor/admin) cria, edita, reordena e remove camadas, componentes, sistemas e tags; remover uma camada remove seus componentes e sistemas. | M | implementado | legado | `test_landscape_roundtrip` |
 | RF-062 | Visão por camadas com componentes em lista ou cards, expandir/recolher todas e filtro por macro camada. | M | implementado | legado | manual |
 | RF-063 | Matriz de sistemas × tags por componente (pontos indicando cada tag). | M | implementado | legado | manual |
-| RF-064 | Heatmap de tags por camada com inspetor de sobreposição. | S | implementado | legado | manual |
+| RF-064 | Heatmap de tags por camada com painel de sobreposição. | S | implementado | legado | manual |
 | RF-065 | Flow Map (Sankey) subcamadas → sistemas → tags, por camada e global. | S | implementado | legado | manual |
 | RF-066 | C4 Model por camada: imagem ou Mermaid cadastrados. | S | implementado | legado | manual |
 | RF-067 | Construtor C4 (blocos, conexões, hierarquia sistema → container → componente) para o diagrama E2E legado. | C | implementado | legado | manual |

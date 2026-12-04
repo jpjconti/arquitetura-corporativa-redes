@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Configuração lida de variáveis de ambiente (ver .env.example)."""
 
 import os

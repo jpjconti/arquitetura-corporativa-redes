@@ -1,3 +1,8 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ZoomIn, ZoomOut, Sparkles, Crosshair, Tag } from "lucide-react";
 import { 

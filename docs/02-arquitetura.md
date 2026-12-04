@@ -20,6 +20,21 @@ Container "app" (python:3.12-slim)
 Container "db" (postgres:16-alpine, volume pgdata)
 ```
 
+### Implantação na Vercel (produção atual)
+
+```
+Navegador ──HTTPS──▶ Vercel
+                      ├─ build: frontend (vite build) copiado para backend/static
+                      └─ Vercel Function (Python 3.12, Fluid compute) ← index.py → backend/app/main.py
+                           ├─ na inicialização: alembic upgrade head com pg_advisory_lock
+                           └─ SQLAlchemy/psycopg 3 (sem prepared statements) ──▶ Neon Postgres (pooler)
+                                                         migrações ──▶ Neon (conexão direta, DATABASE_URL_UNPOOLED)
+```
+
+Mesmo código nos dois modos; as diferenças ficam em `app/config.py` (`VERCEL=1`: cookie Secure,
+migração na inicialização, limite de imagem de 4 MB, pool pequeno). Ver [ADR-004](./adr/ADR-004-deploy-vercel-neon.md)
+e [07-operacao.md](./07-operacao.md#vercel-alternativa-serverless--rnf-005).
+
 ## Decisões principais
 
 - **Monolito em um container** ([ADR-001](./adr/ADR-001-monolito-fastapi-postgres.md)): uma imagem,
@@ -33,6 +48,13 @@ Container "db" (postgres:16-alpine, volume pgdata)
 - **Modelo E2E próprio em YAML** ([ADR-002](./adr/ADR-002-modelo-yaml-proprio.md)): layout declarado
   em grid para reproduzir o desenho; validação no navegador e no servidor; versões no banco.
 - **Sessão por cookie** ([ADR-003](./adr/ADR-003-sessao-cookie.md)) em vez de JWT no navegador.
+- **Dois modos de implantação, um código** ([ADR-004](./adr/ADR-004-deploy-vercel-neon.md)): container
+  com Docker Compose ou Vercel Function + Neon.
+- **Carga completa pela planilha** ([ADR-005](./adr/ADR-005-carga-por-planilha.md)): o importador
+  aceita o pacote `acd/v1` ou o CSV do portal (`app/csvload.py`), com prévia e relatório.
+- **Página inicial = mapa sem painéis sobrepostos** ([ADR-006](./adr/ADR-006-pagina-inicial-mapa.md)):
+  navegação por lista na barra lateral (Macro camadas), edição do modelo em Editar, paleta sóbria e
+  escala tipográfica única.
 
 ## Fluxo de gravação do cadastro
 
@@ -48,7 +70,20 @@ Container "db" (postgres:16-alpine, volume pgdata)
 2. `engine.ts::buildModel` valida, calcula o layout (posições absolutas `at` + grid `cols/span/rows`)
    e liga componentes aos sistemas do `LandscapeData` pela chave `portal:`.
 3. `MapEngine` desenha o SVG uma vez; zoom altera só o `transform`; o nível de detalhe troca por
-   classes CSS (`data-lod`, `.open`), o que mantém a navegação fluida.
+   classes CSS (`data-lod`, `data-level`, `.open`), o que mantém a navegação fluida.
+4. `e2emap/bridge.ts` publica o modelo e a seleção para fora do mapa: a árvore **Macro camadas**
+   (`E2ELayerTree`) lista camada → bloco → componente e chama `go(id)` para levar o mapa até o item.
+5. O código do modelo é editado em **Editar → Mapa E2E** (`E2EModelEditor`): validar contra o
+   cadastro, salvar versão, histórico. O mapa da página inicial é só leitura.
+
+## Fluxo de importação (código ou planilha)
+
+1. Cabeçalho → **Código** → **Importar código ou planilha** → arquivo `.yaml` ou `.csv`.
+2. `POST /api/import/code/preview`: `csvload.is_csv` decide o formato; CSV vira pacote `acd/v1`
+   (acentos restaurados, repetidos descartados); responde contagens e relatório (inclui caixas do
+   mapa sem categoria e categorias fora do mapa).
+3. Confirmação → `POST /api/import/code`: `sync` substitui o cadastro numa transação; sem a seção
+   `project`, os dados do projeto atuais são mantidos; com `e2e`, salva nova versão do mapa.
 
 ## Segurança
 

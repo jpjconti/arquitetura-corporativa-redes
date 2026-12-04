@@ -1,6 +1,6 @@
 # FT-04 · Camadas de leitura do mapa
 
-**Status:** retirada da interface na v1.1 (o motor ainda suporta) · **Requisitos:** RF-030 · **Perfis:** todos
+**Status:** descontinuado — retirada da interface a pedido em 03/12/2026 (o motor `engine.ts` ainda suporta `setOverlay`) · **Requisitos:** RF-030 · **Perfis:** todos
 
 ## Objetivo
 Responder perguntas de governança olhando o próprio desenho: onde faltam sistemas, onde há legado,
