@@ -1,85 +1,76 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Importação e exportação da arquitetura como código (YAML) e CSV."""
+"""Planilha v2: exportação, modelo vazio e carga completa (RF-110 a RF-115).
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
-from fastapi.responses import PlainTextResponse, Response
+A planilha CSV é o formato de cadastro do portal: camadas, componentes, sistemas, tags, layout do
+mapa e ficha dos sistemas. A importação substitui o cadastro inteiro numa transação; os dados do
+projeto (nome, versão etc.) e as cores das tags com o mesmo nome são mantidos.
+"""
+
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from .. import architecture, bundle, csvload
+from .. import sheet
 from ..db import get_db
-from ..landscape import get_settings_row, sync
+from ..landscape import assemble, get_settings_row, sync
 from ..models import AuditLog, User
 from ..security import current_user, require_editor
 
-router = APIRouter(prefix="/api", tags=["arquitetura como código"])
+router = APIRouter(prefix="/api", tags=["planilha"])
 
 
-@router.get("/export/code", response_class=PlainTextResponse)
-def export_code(images: bool = Query(False, description="embute as imagens (data URL) no YAML"),
-                _: User = Depends(current_user), db: Session = Depends(get_db)):
-    text = bundle.dump(bundle.to_bundle(db, include_images=images))
-    return PlainTextResponse(text, media_type="application/yaml; charset=utf-8",
-                             headers={"Content-Disposition": 'attachment; filename="arquitetura.acd.yaml"'})
-
-
-@router.get("/export/csv")
-def export_csv(scope: str = Query("landscape", pattern="^(landscape|e2e)$"),
-               _: User = Depends(current_user), db: Session = Depends(get_db)):
-    text = bundle.landscape_csv(db) if scope == "landscape" else bundle.e2e_csv(db)
-    name = "arquitetura-camadas.csv" if scope == "landscape" else "arquitetura-mapa-e2e.csv"
+def _csv(text: str, name: str) -> Response:
     return Response(text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-def _load(text: str, db: Session) -> tuple[dict, str | None, dict]:
-    """Aceita o pacote YAML (acd/v1) ou a planilha CSV do portal. Retorna (cadastro, e2e, relatório)."""
-    report: dict = {"format": "yaml"}
+@router.get("/export/csv")
+def export_csv(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _csv(sheet.export(assemble(db)), "arquitetura.csv")
+
+
+@router.get("/export/csv/template")
+def export_template(_: User = Depends(current_user)):
+    return _csv(sheet.template(), "modelo-planilha-arquitetura.csv")
+
+
+def _load(text: str, db: Session) -> tuple[dict, dict]:
+    if not sheet.is_sheet(text):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            "Envie a planilha CSV do portal (colunas Group e Category no cabeçalho).")
     try:
-        if csvload.is_csv(text):
-            doc, conv = csvload.from_csv(text)
-            report = {"format": "csv", **conv}
-        else:
-            doc = bundle.parse(text)
-        landscape, e2e = bundle.to_landscape(doc)
-    except (bundle.BundleError, ValueError) as e:
+        data, report = sheet.parse(text)
+    except ValueError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
-    if not doc.get("project"):
-        # sem a seção "project" (caso da planilha), mantém nome, descrição, versão e demais ajustes atuais
-        landscape["settings"] = {**dict(get_settings_row(db).data or {}), **landscape["settings"]}
-    # cobertura do mapa E2E atual com o novo cadastro
-    boxes = bundle.e2e_boxes_by_category(db) if not e2e else {}
-    if boxes:
-        titles = {bundle._norm_key(c["title"]) for c in landscape["categories"]}
-        report["e2eKeysWithoutCategory"] = sorted(k for k in boxes if k not in titles)
-        report["categoriesWithoutBox"] = sorted(
-            c["title"] for c in landscape["categories"] if bundle._norm_key(c["title"]) not in boxes)
-    return landscape, e2e, report
+    current = assemble(db)
+    data["settings"] = dict(current.get("settings") or {})  # a planilha não traz dados do projeto
+    colors = {t["name"].casefold(): t.get("color") for t in current.get("tags", []) if t.get("color")}
+    for t in data["tags"]:
+        if t["name"].casefold() in colors:
+            t["color"] = colors[t["name"].casefold()]
+    data["useCases"] = current.get("useCases", [])  # casos de uso não vêm na planilha: ficam como estão
+    report["removed"] = {
+        "groups": len(current["groups"]), "categories": len(current["categories"]),
+        "tools": len(current["tools"]), "tags": len(current["tags"]),
+    }
+    return data, report
 
 
-@router.post("/import/code/preview")
+@router.post("/import/csv/preview")
 def preview(text: str = Body(..., media_type="text/plain"), _: User = Depends(require_editor),
             db: Session = Depends(get_db)):
-    landscape, e2e, report = _load(text, db)
-    return {
-        "layers": len(landscape["groups"]), "components": len(landscape["categories"]),
-        "systems": len(landscape["tools"]), "tags": len(landscape["tags"]),
-        "useCases": len(landscape["useCases"]), "e2e": bool(e2e), "report": report,
-    }
+    data, report = _load(text, db)
+    return {"layers": len(data["groups"]), "components": len(data["categories"]),
+            "systems": len(data["tools"]), "tags": len(data["tags"]), "report": report}
 
 
-@router.post("/import/code")
-def import_code(text: str = Body(..., media_type="text/plain"), user: User = Depends(require_editor),
-                db: Session = Depends(get_db)):
-    """Substitui o cadastro inteiro (e o modelo E2E, se vier no pacote) pelo conteúdo do YAML ou do CSV."""
-    landscape, e2e, conv = _load(text, db)
-    try:
-        report = sync(db, landscape)
-        if e2e:
-            v = architecture.save_version(db, e2e, user, "Importado de pacote de código")
-            report["e2eVersion"] = v.version
-    except bundle.BundleError as e:
-        db.rollback()
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
-    db.add(AuditLog(user_id=user.id, action="code.import", detail={**report["counts"], "format": conv["format"]}))
+@router.post("/import/csv")
+def import_csv(text: str = Body(..., media_type="text/plain"), user: User = Depends(require_editor),
+               db: Session = Depends(get_db)):
+    """Substitui camadas, componentes, sistemas e tags pelo conteúdo da planilha."""
+    data, _ = _load(text, db)
+    report = sync(db, data)
+    db.add(AuditLog(user_id=user.id, action="sheet.import", detail=report["counts"]))
     db.commit()
+    get_settings_row(db)
     return report

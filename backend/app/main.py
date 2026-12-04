@@ -10,13 +10,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 
-from . import architecture
 from .config import get_settings
 from .db import SessionLocal
 from .migrate import upgrade_head
 from .models import User
 from .routers import ai, auth, code, users
-from .routers import architecture as architecture_router
 from .routers import landscape as landscape_router
 from .security import hash_password
 
@@ -25,7 +23,7 @@ log = logging.getLogger("acd")
 
 
 def bootstrap() -> None:
-    """Cria o primeiro administrador (se configurado) e semeia o modelo E2E."""
+    """Cria o primeiro administrador, se configurado."""
     s = get_settings()
     with SessionLocal() as db:
         has_users = db.scalar(select(User.id).limit(1)) is not None
@@ -40,7 +38,6 @@ def bootstrap() -> None:
                     "Nenhum usuário cadastrado. Defina ADMIN_USERNAME e ADMIN_PASSWORD ou rode "
                     "`python -m app.cli create-user --role admin <usuario>`."
                 )
-        architecture.seed_if_empty(db)
 
 
 @asynccontextmanager
@@ -78,7 +75,7 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, users.router, landscape_router.router, architecture_router.router, code.router, ai.router):
+for r in (auth.router, users.router, landscape_router.router, code.router, ai.router):
     app.include_router(r)
 
 

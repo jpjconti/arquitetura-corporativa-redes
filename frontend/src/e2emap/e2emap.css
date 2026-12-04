@@ -1,4 +1,4 @@
-/* Mapa E2E — paleta sóbria: fundos claros, bordas finas e texto escuro; a cor forte (índigo)
+/* Mapa — paleta sóbria: fundos claros, bordas finas e texto escuro; a cor forte (índigo)
    fica reservada para seleção, foco e relações destacadas. Tokens em docs/06-design-system.md. */
 .e2e-canvas { background: #f8fafc radial-gradient(#e2e8f0 1px, transparent 1.2px) 0 0 / 20px 20px; touch-action: none; }
 .e2e-svg { cursor: grab; user-select: none; }
@@ -29,20 +29,6 @@
 .e2e-svg .cap.spine > rect.b { fill: #f1f5ff; stroke: #c7d2fe; }
 .e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan { fill: #3730a3; font-weight: 700; }
 
-/* camadas de leitura (mantidas para uso futuro/links diretos) */
-.e2e-svg .cap.k1 > rect.b { fill: #e0e7ff; stroke: #c7d2fe; }
-.e2e-svg .cap.k2 > rect.b { fill: #c7d2fe; stroke: #a5b4fc; }
-.e2e-svg .cap.k3 > rect.b { fill: #a5b4fc; stroke: #818cf8; }
-.e2e-svg .cap.k4 > rect.b { fill: #818cf8; stroke: #6366f1; }
-.e2e-svg .cap.gap > rect.b { fill: #fff; stroke: #fda4af; stroke-dasharray: 3 2; }
-.e2e-svg .cap.gap .lbl, .e2e-svg .cap.gap .lbl tspan { fill: #be123c; }
-.e2e-svg .cap.o0 > rect.b { fill: #d1fae5; stroke: #6ee7b7; }
-.e2e-svg .cap.o1 > rect.b { fill: #fef3c7; stroke: #fcd34d; }
-.e2e-svg .cap.o2 > rect.b { fill: #ffe4e6; stroke: #fda4af; }
-.e2e-svg .cap.on > rect.b, .e2e-svg .cap.dn > rect.b { fill: #f8fafc; stroke: #e2e8f0; }
-.e2e-svg .cap.on .lbl, .e2e-svg .cap.on .lbl tspan, .e2e-svg .cap.dn .lbl, .e2e-svg .cap.dn .lbl tspan { fill: #94a3b8; }
-.e2e-svg .cap.dy > rect.b { fill: #e0e7ff; stroke: #818cf8; }
-
 /* interação */
 .e2e-svg .n { cursor: pointer; }
 .e2e-svg .layer:hover > rect.b { stroke: #a5b4fc; }
@@ -60,8 +46,8 @@
 .e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: #fff; }
 .e2e-svg[data-lod=overview] .zone.top .os { fill: #cbd5e1; }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
-.e2e-svg[data-lod=overview] .bt, .e2e-svg[data-lod=overview] .rl { display: none; }
-.e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine), .e2e-svg[data-lod=overview] .r.inner { display: none; }
+.e2e-svg[data-lod=overview] .bt { display: none; }
+.e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
 .e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #e8ecff; stroke: #c7d2fe; }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
@@ -79,18 +65,17 @@
 .e2e-svg .chip > rect.cb { fill: #fff; stroke: #dbe3ee; stroke-width: .4; }
 .e2e-svg .chip text { fill: #1e293b; font-weight: 600; }
 .e2e-svg .chip .avt { fill: #fff; font-weight: 800; }
-.e2e-svg .chip.obs > rect.cb { fill: #fff1f2; stroke: #fda4af; }
-.e2e-svg .chip.obs text:not(.avt) { fill: #be123c; }
-.e2e-svg .chip.dim { opacity: .2; }
 .e2e-svg .chip.hl > rect.cb { fill: #4f46e5; stroke: #4338ca; }
 .e2e-svg .chip.hl text:not(.avt) { fill: #fff; }
 
-/* relações */
-.e2e-svg .r path { fill: none; stroke: #a3b1c6; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.e2e-svg .rl rect { fill: #fff; stroke: #dbe3ee; stroke-width: .6; }
-.e2e-svg .rl text { fill: #475569; font-weight: 700; }
 .e2e-svg.focusing .n:not(.rel):not(.sel) { opacity: .25; }
-.e2e-svg.focusing .r:not(.rel) { opacity: .12; }
-.e2e-svg .r.rel path { stroke: #4f46e5; stroke-width: 2; }
-.e2e-svg .r.rel .rl rect { fill: #4f46e5; stroke: #4338ca; } .e2e-svg .r.rel .rl text { fill: #fff; }
+.e2e-svg .chip { cursor: pointer; }
+.e2e-svg .chip:hover > rect.cb { stroke: #818cf8; }
+
+/* camada no estilo "barra": faixa estreita, título girado à esquerda */
+.e2e-svg .layer.bar > rect.b { fill: #f1f5ff; stroke: #c7d2fe; }
+.e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: #3730a3; }
+.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: #e8ecff; }
+.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: #3730a3; }
+.e2e-svg[data-lod=overview] .lt-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .e2e-svg .n rect.b { transition: none; } }

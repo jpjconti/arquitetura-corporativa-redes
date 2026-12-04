@@ -4,71 +4,51 @@
  */
 
 /**
- * Motor do mapa E2E (arquitetura como código).
+ * Motor do mapa E2E, desenhado a partir do cadastro (planilha v2, ADR-007).
  *
- * - `buildModel()` lê o YAML do modelo, valida, calcula o layout em grid e liga cada capacidade
- *   aos sistemas do cadastro pela chave `portal:` (título da categoria, sem diferenciar
- *   maiúsculas, acentos ou espaços repetidos).
- * - `MapEngine` desenha o SVG e cuida de zoom, pan, foco e camadas de leitura. O desenho é
- *   imperativo (innerHTML de um <g>) para manter 60 fps com centenas de caixas; o React só
- *   cuida dos painéis em volta.
+ * - `buildModel()` transforma camadas, blocos, componentes e sistemas do `LandscapeData` numa
+ *   árvore de caixas. A página é uma grade de 24 colunas com linhas de 40 px; cada camada usa
+ *   `gridRow/gridCol/gridW/gridH` (ou é posicionada automaticamente), camadas com a mesma `zone`
+ *   ganham uma moldura, e dentro da camada blocos e componentes ocupam células de uma grade interna.
+ * - `MapEngine` desenha o SVG e cuida de zoom, pan e foco. O desenho é imperativo (innerHTML de
+ *   um <g>) para manter a navegação fluida com centenas de caixas; o React só cuida da casca.
  *
  * Níveis de detalhe:
- *   0 = visão camadas (macro camadas sólidas), 1 = visão componentes (capacidades),
- *   2 = visão sistemas dentro dos componentes. Em "auto" o nível segue o zoom.
+ *   0 = visão camadas, 1 = visão componentes, 2 = visão sistemas dentro dos componentes.
+ *   Em "auto" o nível segue o zoom.
  */
 
-import jsyaml from "js-yaml";
-import type { LandscapeData } from "../types";
+import type { Group, LandscapeData } from "../types";
 
 export type Kind = "root" | "zone" | "layer" | "block" | "capability" | "actor";
-export type Overlay = "struct" | "cover" | "obs" | "dom";
 export type LevelMode = "auto" | 0 | 1 | 2;
 
-export interface Sys { name: string; tags: string[]; tagIds: string[]; obsolete: boolean; toolId: string }
+export interface Sys { name: string; tags: string[]; tagIds: string[]; toolId: string }
 export interface Box { x: number; y: number; w: number; h: number }
 export interface MapNode {
-  id: string; name: string; kind: Kind; desc?: string; portal?: string | string[];
+  id: string; name: string; kind: Kind; desc?: string;
   at?: number[]; grid?: { cols?: number }; span?: number; rows?: number; spacer?: boolean;
   children?: MapNode[]; parent: MapNode | null; depth: number; box?: Box;
-  systems: Sys[]; missingPortal: string[]; vertical?: boolean; spine?: boolean;
+  systems: Sys[]; vertical?: boolean; spine?: boolean;
+  /** camada no estilo "barra" (título girado à esquerda) ou "externo" (caixas escuras) */
+  bar?: boolean; ext?: boolean; groupId?: string; categoryId?: string;
   chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys }[] } | null;
   stats: { caps: number; sys: number; gaps: number };
   el?: SVGGElement; _o?: boolean;
 }
-export interface Relation { from: string; to: string; label: string; both?: boolean; via?: number[][]; labelAt?: number[]; i: number }
 export interface Model {
-  title: string; root: MapNode; byId: Map<string, MapNode>; list: MapNode[]; caps: MapNode[]; rels: Relation[];
+  title: string; root: MapNode; byId: Map<string, MapNode>; list: MapNode[]; caps: MapNode[];
 }
 
 const HEAD: Record<string, number> = { root: 0, zone: 20, layer: 24, block: 14 };
 const AV = ["#f59e0b", "#ec4899", "#6366f1", "#0ea5e9", "#10b981", "#8b5cf6", "#f43f5e", "#14b8a6"];
 export const avatarColor = (n: string) => { let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AV[h % AV.length]; };
-export const normKey = (s: string) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-export const isObsoleteTag = (name: string) => normKey(name).startsWith("obsolet");
 
 export const subtree = (n: MapNode): MapNode[] => [n, ...(n.children || []).filter((c) => !c.spacer).flatMap(subtree)];
 export const ancestors = (n: MapNode) => { const a: MapNode[] = []; let p = n.parent; while (p) { a.push(p); p = p.parent; } return a; };
 
 /* --- Modelo ------------------------------------------------------------------------------ */
-
-export function catalogFrom(data: LandscapeData) {
-  const tagName = new Map(data.tags.map((t) => [t.id, t.name]));
-  const byCat = new Map<string, Sys[]>();
-  const titles = new Map<string, string>();
-  for (const c of data.categories) {
-    titles.set(c.id, normKey(c.title));
-    if (!byCat.has(normKey(c.title))) byCat.set(normKey(c.title), []);
-  }
-  for (const t of data.tools) {
-    const key = titles.get(t.categoryId);
-    if (!key) continue;
-    const tags = (t.tagIds || []).map((id) => tagName.get(id)).filter(Boolean) as string[];
-    byCat.get(key)!.push({ name: t.name.trim(), tags, tagIds: t.tagIds || [], obsolete: tags.some(isObsoleteTag), toolId: t.id });
-  }
-  return byCat;
-}
 
 function wrap(text: string, w: number, h: number, maxFs: number, minFs: number, cw = 0.62) {
   const words = String(text).split(/\s+/);
@@ -88,51 +68,150 @@ function wrap(text: string, w: number, h: number, maxFs: number, minFs: number, 
 }
 const fit = (t: string, w: number, fs: number, cw = 0.64) => { const c = Math.max(2, Math.floor(w / (fs * cw))); return t.length > c ? t.slice(0, c - 1) + "…" : t; };
 
-export function buildModel(text: string, data: LandscapeData): Model {
-  const doc: any = jsyaml.load(text);
-  if (!doc || !Array.isArray(doc.elements)) throw new Error('O modelo precisa de uma lista "elements".');
-  const catalog = catalogFrom(data);
-  const cv = doc.canvas || { width: 1600, height: 1120 };
-  const byId = new Map<string, MapNode>(), list: MapNode[] = [], caps: MapNode[] = [];
-  const root: MapNode = { id: "e2e", name: doc.title || "E2E", kind: "root", children: doc.elements, box: { x: 0, y: 0, w: cv.width, h: cv.height }, depth: 0, parent: null, systems: [], missingPortal: [], stats: { caps: 0, sys: 0, gaps: 0 } };
-  byId.set("e2e", root);
+/** Grade da página: 24 colunas em 1600 px; linhas de 40 px (incluindo o espaço entre linhas). */
+export const GRID = { cols: 24, width: 1600, margin: 24, gap: 14, row: 40, rowGap: 12 };
+const CELL_H = 34, CELL_W = 130;
+const ZONE_TOP = 26, ZONE_PAD = 9, ZONE_BOTTOM = 12;
+
+const blank = (over: Partial<MapNode>): MapNode =>
+  ({ id: "", name: "", kind: "capability", parent: null, depth: 0, systems: [], stats: { caps: 0, sys: 0, gaps: 0 }, ...over } as MapNode);
+
+/** Itens da grade interna de uma camada: blocos (com seus componentes) e componentes soltos, na ordem do cadastro. */
+function layerItems(g: Group, data: LandscapeData, sys: Map<string, Sys[]>) {
+  const cats = data.categories.filter((c) => c.groupId === g.id);
+  const items: MapNode[] = [];
+  const blocks = new Map<string, MapNode>();
+  for (const c of cats) {
+    const cap = blank({ id: c.id, name: c.title, desc: c.description, kind: g.style === "external" ? "actor" : "capability",
+      span: c.spanW, rows: c.spanH, systems: sys.get(c.id) || [], categoryId: c.id, groupId: g.id });
+    const bname = (c.block || "").trim();
+    if (!bname || g.style === "external" || g.style === "bar") { items.push(cap); continue; }
+    const key = bname.toLocaleLowerCase();
+    let b = blocks.get(key);
+    if (!b) {
+      b = blank({ id: `${g.id}::${key}`, name: bname, kind: "block", children: [], groupId: g.id });
+      blocks.set(key, b); items.push(b);
+    }
+    if (c.blockCols && !b.grid) b.grid = { cols: c.blockCols };
+    b.children!.push(cap);
+  }
+  // bloco: ocupa na camada tantas colunas quanto as suas colunas internas, e tantas linhas quanto precisar
+  for (const b of blocks.values()) {
+    const kids = b.children!, cols = b.grid?.cols || Math.min(kids.length, 3);
+    b.grid = { cols };
+    b.span = cols;
+    b.rows = packRows(kids, cols) + 0.4; // cabeçalho do bloco
+  }
+  return items;
+}
+
+/** Quantas linhas um conjunto de itens ocupa numa grade de `cols` colunas (mesmo algoritmo de `layout`). */
+function packRows(items: MapNode[], cols: number) {
+  const occ: number[][] = []; let rows = 0;
+  const free = (r: number, c: number, rs: number, cs: number) => { for (let i = r; i < r + rs; i++) for (let j = c; j < c + cs; j++) if (occ[i]?.[j]) return false; return true; };
+  for (const it of items) {
+    const cs = Math.min(it.span || 1, cols), rs = Math.ceil(it.rows || 1);
+    let r = 0, c = 0, ok = false;
+    for (r = 0; r < 400; r++) { for (c = 0; c <= cols - cs; c++) if (free(r, c, rs, cs)) { ok = true; break; } if (ok) break; }
+    for (let i = r; i < r + rs; i++) { occ[i] = occ[i] || []; for (let j = c; j < c + cs; j++) occ[i][j] = 1; }
+    rows = Math.max(rows, r + rs);
+  }
+  return rows;
+}
+
+const colX = (col: number) => GRID.margin + (col - 1) * ((GRID.width - 2 * GRID.margin + GRID.gap) / GRID.cols);
+const colW = (w: number) => w * ((GRID.width - 2 * GRID.margin + GRID.gap) / GRID.cols) - GRID.gap;
+
+export function buildModel(data: LandscapeData, title = "Arquitetura"): Model {
+  const tagName = new Map(data.tags.map((t) => [t.id, t.name]));
+  const sys = new Map<string, Sys[]>();
+  for (const t of data.tools) {
+    const tags = (t.tagIds || []).map((id) => tagName.get(id)).filter(Boolean) as string[];
+    (sys.get(t.categoryId) || sys.set(t.categoryId, []).get(t.categoryId)!).push({ name: t.name.trim(), tags, tagIds: t.tagIds || [], toolId: t.id });
+  }
+
+  // 1) cada camada vira um nó com a sua grade interna e uma altura natural (se gridH não vier)
+  type Placed = { g: Group; node: MapNode; row: number; col: number; w: number; h: number };
+  const placed: Placed[] = [];
+  for (const g of data.groups) {
+    const items = layerItems(g, data, sys);
+    const ext = g.style === "external", bar = g.style === "bar";
+    const node = blank({ id: g.id, name: g.title, desc: g.description, kind: ext ? "zone" : "layer", children: items, ext, bar, groupId: g.id });
+    const w = Math.min(GRID.cols, Math.max(1, g.gridW || GRID.cols));
+    const widthPx = colW(w) - (bar ? 28 : 12);
+    const maxSpan = Math.max(1, ...items.map((i) => i.span || 1));
+    const cols = bar ? 1 : Math.max(maxSpan, g.innerCols || Math.max(1, Math.min(items.reduce((n, i) => n + (i.span || 1), 0) || 1, Math.floor(widthPx / CELL_W))));
+    node.grid = { cols };
+    const rows = Math.max(1, packRows(items, cols));
+    const natural = (bar || ext ? 12 : 30) + rows * CELL_H + (rows - 1) * 5 + 8;
+    const h = g.gridH || Math.max(2, Math.ceil((natural + GRID.rowGap) / GRID.row));
+    placed.push({ g, node, row: g.gridRow || 0, col: g.gridCol || 0, w, h });
+  }
+
+  // 2) camadas sem posição: prateleiras logo abaixo de tudo que já tem posição
+  let shelfRow = Math.max(1, ...placed.filter((p) => p.row).map((p) => p.row + p.h));
+  let shelfCol = 1, shelfH = 0;
+  for (const p of placed) {
+    if (p.row && p.col) continue;
+    if (p.row && !p.col) { p.col = 1; continue; }
+    if (shelfCol + p.w - 1 > GRID.cols) { shelfRow += shelfH; shelfCol = 1; shelfH = 0; }
+    p.row = shelfRow; p.col = shelfCol; shelfCol += p.w; shelfH = Math.max(shelfH, p.h);
+    if (p.col + p.w - 1 > GRID.cols) p.w = GRID.cols - p.col + 1;
+  }
+
+  // 3) linhas da grade -> pixels, abrindo espaço para o título e a borda das zonas
+  const zoneOf = (p: Placed) => (p.g.zone || "").trim();
+  const zones = new Map<string, Placed[]>();
+  placed.forEach((p) => { const z = zoneOf(p); if (z) (zones.get(z) || zones.set(z, []).get(z)!).push(p); });
+  const maxRow = Math.max(1, ...placed.map((p) => p.row + p.h));
+  const zoneStart = new Set<number>(), zoneEnd = new Set<number>();
+  zones.forEach((ps) => { zoneStart.add(Math.min(...ps.map((p) => p.row))); zoneEnd.add(Math.max(...ps.map((p) => p.row + p.h))); });
+  const rowY: number[] = [];
+  let y = GRID.margin;
+  for (let r = 1; r <= maxRow; r++) {
+    if (zoneEnd.has(r)) y += ZONE_BOTTOM;
+    if (zoneStart.has(r)) y += ZONE_TOP;
+    rowY[r] = y; y += GRID.row;
+  }
+  const root = blank({ id: "e2e", name: title, kind: "root", children: [], depth: 0 });
+  for (const p of placed) {
+    const top = rowY[p.row], bottom = rowY[p.row + p.h - 1] + GRID.row - GRID.rowGap; // fim da última linha da camada
+    p.node.at = [colX(p.col), top, colW(p.w), bottom - top];
+  }
+
+  // 4) zonas: moldura em volta das camadas da mesma zona
+  const zoneNodes = new Map<string, MapNode>();
+  zones.forEach((ps, z) => {
+    const x0 = Math.min(...ps.map((p) => p.node.at![0])) - ZONE_PAD, y0 = Math.min(...ps.map((p) => p.node.at![1])) - ZONE_TOP + 6;
+    const x1 = Math.max(...ps.map((p) => p.node.at![0] + p.node.at![2])) + ZONE_PAD;
+    const y1 = Math.max(...ps.map((p) => p.node.at![1] + p.node.at![3])) + ZONE_PAD;
+    zoneNodes.set(z, blank({ id: `zone::${z.toLocaleLowerCase()}`, name: z, kind: "zone", at: [x0, y0, x1 - x0, y1 - y0], children: [] }));
+  });
+  zoneNodes.forEach((zn) => root.children!.push(zn));
+  for (const p of placed) {
+    const z = zoneOf(p);
+    (z ? zoneNodes.get(z)!.children! : root.children!).push(p.node);
+  }
+  const height = Math.max(400, y + GRID.margin);
+  root.box = { x: 0, y: 0, w: GRID.width, h: height };
+
+  // 5) índices, layout interno e estatísticas
+  const byId = new Map<string, MapNode>([["e2e", root]]), list: MapNode[] = [], caps: MapNode[] = [];
   const walk = (n: MapNode, parent: MapNode, depth: number) => {
     n.parent = parent; n.depth = depth;
-    if (n.spacer) return;
-    if (!n.id) throw new Error("Há um elemento sem id" + (n.name ? ": " + n.name : "") + ".");
-    n.id = String(n.id);
-    if (!/^[a-z0-9-]+$/i.test(n.id)) throw new Error(`id inválido: "${n.id}" (use letras, números e hífen).`);
-    if (byId.has(n.id)) throw new Error(`id duplicado: "${n.id}".`);
-    if (!n.kind) n.kind = n.children ? "block" : "capability";
-    n.name = String(n.name ?? n.id);
-    n.systems = []; n.missingPortal = [];
     byId.set(n.id, n); list.push(n);
     (n.children || []).forEach((c) => walk(c, n, depth + 1));
-    if (n.kind === "capability") {
-      const seen = new Set<string>();
-      ([] as string[]).concat((n.portal as any) || []).forEach((k) => {
-        const found = catalog.get(normKey(k));
-        if (!found) { n.missingPortal.push(k); return; }
-        found.forEach((s) => { if (!seen.has(s.name)) { seen.add(s.name); n.systems.push(s); } });
-      });
-      caps.push(n);
-    }
+    if (n.kind === "capability" || n.kind === "actor") caps.push(n);
   };
   root.children!.forEach((c) => walk(c, root, 1));
   layout(root);
-  const missing = list.find((n) => !n.box);
-  if (missing) throw new Error(`"${missing.id}" ficou sem posição: dê um "at" ao elemento ou ao seu pai.`);
-  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = !!c.at; c.chip = chipLayout(c); });
-  const rels: Relation[] = (doc.relations || []).map((r: any, i: number) => {
-    if (!byId.has(r.from) || !byId.has(r.to)) throw new Error(`Relação ${i + 1}: "${byId.has(r.from) ? r.to : r.from}" não existe.`);
-    return { ...r, i, label: r.label ? String(r.label) : "" };
-  });
+  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.chip = chipLayout(c); });
   [root, ...list].forEach((n) => {
-    const cs = subtree(n).filter((x) => x.kind === "capability");
-    const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.name)));
+    const cs = subtree(n).filter((x) => x.kind === "capability" || x.kind === "actor");
+    const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.toolId)));
     n.stats = { caps: cs.length, sys: names.size, gaps: cs.filter((c) => !c.systems.length).length };
   });
-  return { title: root.name, root, byId, list, caps, rels };
+  return { title, root, byId, list, caps };
 }
 
 function layout(n: MapNode) {
@@ -150,8 +229,9 @@ function layout(n: MapNode) {
       for (let i = r; i < r + rs; i++) { occ[i] = occ[i] || []; for (let j = c; j < c + cs; j++) occ[i][j] = 1; }
       place.push([ch, r, c, rs, cs]); rows = Math.max(rows, r + rs);
     });
-    const head = HEAD[n.kind] ?? 0, pad = n.kind === "root" ? 0 : 6, gap = 5, b = n.box;
-    const ix = b.x + pad, iy = b.y + (head || pad), iw = b.w - pad * 2, ih = b.h - (head || pad) - pad;
+    const head = n.bar ? 6 : n.ext ? 22 : HEAD[n.kind] ?? 0, pad = n.kind === "root" ? 0 : 6, gap = 5, b = n.box;
+    const left = n.bar ? 26 : pad;
+    const ix = b.x + left, iy = b.y + (head || pad), iw = b.w - left - pad, ih = b.h - (head || pad) - pad;
     const cw = (iw - gap * (cols - 1)) / cols, rh = (ih - gap * (rows - 1)) / rows;
     place.forEach(([ch, r, c, rs, cs]) => { ch.box = { x: ix + c * (cw + gap), y: iy + r * (rh + gap), w: cw * cs + gap * (cs - 1), h: rh * rs + gap * (rs - 1) }; });
   }
@@ -234,9 +314,9 @@ function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
 function tip(n: MapNode) {
   const lines = [n.name];
   if (n.desc) lines.push(n.desc);
-  if (n.kind === "capability") lines.push(n.systems.length ? `${n.systems.length} sistema(s): ${n.systems.map((s) => s.name).join(", ")}`
-    : n.missingPortal.length ? `Categoria "${n.missingPortal.join(", ")}" não existe no cadastro` : "Lacuna: nenhum sistema cadastrado");
-  else if (n.kind !== "actor" && n.stats) lines.push(`${n.stats.caps} componentes · ${n.stats.sys} sistemas · ${n.stats.gaps} lacunas`);
+  if (n.kind === "capability" || n.kind === "actor") lines.push(n.systems.length ? `${n.systems.length} sistema(s): ${n.systems.map((s) => s.name).join(", ")}`
+    : "Nenhum sistema cadastrado");
+  else if (n.stats) lines.push(`${n.stats.caps} componentes · ${n.stats.sys} sistemas · ${n.stats.gaps} lacunas`);
   return `<title>${esc(lines.join("\n"))}</title>`;
 }
 
@@ -244,8 +324,12 @@ function drawNode(n: MapNode) {
   const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? 3 : n.kind === "block" ? 4 : 8;
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
-    const top = n.parent!.kind === "root" && !!n.children && !n.children.some((c) => c.at);
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 14}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} domínios`) : ""}</g>`;
+    const top = !!n.ext; // camada no estilo "externo": cartão escuro com caixas
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 14}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
+  }
+  if (n.kind === "layer" && n.bar) {
+    const t = wrap(n.name, b.h - 24, 18, TYPE.layer + 1, 6, 0.58), cx = b.x + 13, cy = b.y + b.h / 2;
+    return `<g class="n layer bar" data-id="${esc(n.id)}">${tip(n)}${base}<g class="lt-bar" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines.slice(0, 1), cx, cy, t.fs, "lt")}</g>${overviewBlock(n, n.name, "", true)}</g>`;
   }
   if (n.kind === "layer") {
     const t = fit(n.name, b.w - 44, TYPE.layer, 0.58);
@@ -267,7 +351,7 @@ function drawNode(n: MapNode) {
   }
   const chips = n.chip ? `<g class="chips">${n.chip.items.map((c) => {
     const sq = c.h - 1.6, f = n.chip!.font;
-    return `<g class="chip" data-sys="${esc(c.s.name)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(1.8, c.h / 3)}"/><rect x="${c.x + 0.8}" y="${c.y + 0.8}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + 0.8 + sq / 2}" y="${c.y + c.h / 2 + f * 0.34}" font-size="${f * 0.9}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text x="${c.x + c.h + 1.2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
+    return `<g class="chip" data-tool="${esc(c.s.toolId)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(1.8, c.h / 3)}"/><rect x="${c.x + 0.8}" y="${c.y + 0.8}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + 0.8 + sq / 2}" y="${c.y + c.h / 2 + f * 0.34}" font-size="${f * 0.9}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text x="${c.x + c.h + 1.2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
   }).join("")}</g>` : "";
   const nS = n.systems.length;
   const empTxt = !nS ? (b.w > 60 ? "Nenhum sistema cadastrado" : "Sem sistemas") : b.w > 70 ? `${nS} sistemas · aproxime para ver` : `${nS} sistemas`;
@@ -277,64 +361,21 @@ function drawNode(n: MapNode) {
   return `<g class="${cls}${n.systems.length ? "" : " none"}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${emp}${n.spine ? overviewBlock(n, n.name, "", true) : ""}</g>`;
 }
 
-function side(b: Box, p: number[]) {
-  const cx = Math.min(Math.max(p[0], b.x), b.x + b.w), cy = Math.min(Math.max(p[1], b.y), b.y + b.h);
-  if (p[0] < b.x) return [b.x, cy]; if (p[0] > b.x + b.w) return [b.x + b.w, cy];
-  if (p[1] < b.y) return [cx, b.y]; return [cx, b.y + b.h];
-}
-function route(M: Model, r: Relation): number[][] {
-  const a = M.byId.get(r.from)!.box!, b = M.byId.get(r.to)!.box!;
-  if (r.via && r.via.length) return [side(a, r.via[0]), ...r.via, side(b, r.via[r.via.length - 1])];
-  const ox = [Math.max(a.x, b.x), Math.min(a.x + a.w, b.x + b.w)], oy = [Math.max(a.y, b.y), Math.min(a.y + a.h, b.y + b.h)];
-  if (ox[0] < ox[1]) { const x = (ox[0] + ox[1]) / 2; return b.y >= a.y + a.h ? [[x, a.y + a.h], [x, b.y]] : [[x, a.y], [x, b.y + b.h]]; }
-  if (oy[0] < oy[1]) { const y = (oy[0] + oy[1]) / 2; return b.x >= a.x + a.w ? [[a.x + a.w, y], [b.x, y]] : [[a.x, y], [b.x + b.w, y]]; }
-  const sx = a.x + a.w / 2, sy = b.y > a.y ? a.y + a.h : a.y, ex = b.x > sx ? b.x : b.x + b.w, ey = b.y + b.h / 2;
-  return [[sx, sy], [sx, ey], [ex, ey]];
-}
-function pillLabel(txt: string, x: number, y: number, fs: number, anchor: "start" | "middle", rot = false) {
-  const w = txt.length * fs * 0.6 + fs * 1.6, h = fs * 1.8;
-  const x0 = anchor === "middle" ? x - w / 2 : x, tx = x0 + w / 2;
-  return `<g class="rl"${rot ? ` transform="rotate(-90 ${x} ${y})"` : ""}><rect x="${x0}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text x="${tx}" y="${y + fs * 0.36}" font-size="${fs}" text-anchor="middle">${esc(txt)}</text></g>`;
-}
-function drawRel(M: Model, r: Relation) {
-  const pts = route(M, r), d = "M" + pts.map((p) => p.join(" ")).join("L");
-  let lab = "";
-  if (r.label) {
-    const fs = TYPE.rel, tw = r.label.length * fs * 0.6 + fs * 1.6;
-    if (r.labelAt) lab = pillLabel(r.label, r.labelAt[0], r.labelAt[1] - 2, fs, "start");
-    else {
-      let best = 0, L = 0;
-      for (let i = 0; i < pts.length - 1; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > L) { L = l; best = i; } }
-      const p = pts[best], q = pts[best + 1], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
-      if (p[0] === q[0]) lab = pillLabel(r.label, mx + 5, my, fs, "start");
-      else if (L >= tw + 10) lab = pillLabel(r.label, mx, my - 7, fs, "middle");
-      else lab = pillLabel(r.label, mx, my - 6 - tw / 2, fs, "middle", true);
-    }
-  }
-  // relação interna a uma mesma camada: some na visão geral (nível 0), onde a camada é um cartão só
-  const topOf = (id: string) => { let n = M.byId.get(id)!; while (n.parent && n.parent.kind !== "root" && !(n.parent.kind === "zone" && n.parent.parent?.kind === "root" && n.kind === "layer")) n = n.parent; return n.id; };
-  const inner = topOf(r.from) === topOf(r.to) && M.byId.get(r.from)!.kind !== "layer" && M.byId.get(r.to)!.kind !== "layer";
-  return `<g class="r${inner ? " inner" : ""}" data-rel="${r.i}"><path d="${d}" marker-end="url(#e2e-ah)"${r.both ? ' marker-start="url(#e2e-ah)"' : ""}/>${lab}</g>`;
-}
-
 /* --- Controlador ------------------------------------------------------------------------- */
 
 export interface EngineEvents {
   onSelect: (id: string, hlSys: string | null) => void;
   onView: (info: { level: 0 | 1 | 2; zoom: number }) => void;
+  /** clique numa etiqueta de sistema (nível 2): abre a ficha do sistema */
+  onSystem?: (toolId: string) => void;
 }
-
-const OVC = ["k1", "k2", "k3", "k4", "gap", "o0", "o1", "o2", "on", "dn", "dy"];
 
 export class MapEngine {
   M: Model | null = null;
   view = { x: 0, y: 0, k: 1 };
   sel = "e2e";
   hlSys: string | null = null;
-  overlay: Overlay = "struct";
-  domTag: string | null = null;
   level: LevelMode = "auto";
-  private relEls: SVGGElement[] = [];
   private anim = 0;
   private ptrs = new Map<number, number[]>();
   private downAt: number[] = [0, 0];
@@ -355,37 +396,24 @@ export class MapEngine {
   setModel(M: Model, keepView = false) {
     this.M = M;
     computeTypography(M);
-    this.vp.innerHTML = M.list.map(drawNode).join("") + M.rels.map((r) => drawRel(M, r)).join("");
+    this.vp.innerHTML = M.list.map(drawNode).join("");
     this.vp.querySelectorAll<SVGGElement>("[data-id]").forEach((el) => { const n = M.byId.get(el.dataset.id!); if (n) n.el = el; });
-    this.relEls = Array.from(this.vp.querySelectorAll<SVGGElement>(".r"));
     if (!M.byId.has(this.sel)) this.sel = "e2e";
     if (!keepView) this.view = this.fitBox(M.root.box!, 0.97);
     this.paint(); this.apply(true); this.mark();
   }
 
-  /* camadas de leitura */
-  setOverlay(o: Overlay, domTag: string | null = this.domTag) { this.overlay = o; this.domTag = domTag; this.paint(); }
   setLevel(l: LevelMode) {
     this.level = l;
     this.apply(true);
     if (l !== "auto" && this.M && this.sel === "e2e") this.animateTo(this.fitBox(this.M.root.box!, 0.97));
   }
 
+  /** destaca a etiqueta do sistema selecionado */
   paint() {
     const M = this.M; if (!M) return;
-    for (const c of M.caps) {
-      const el = c.el!, n = c.systems.length;
-      el.classList.remove(...OVC);
-      if (this.overlay === "cover") el.classList.add(!n ? "gap" : n === 1 ? "k1" : n <= 3 ? "k2" : n <= 6 ? "k3" : "k4");
-      else if (this.overlay === "obs") { if (!n) el.classList.add("on"); else { const t = c.systems.filter((s) => s.obsolete).length / n; el.classList.add(t === 0 ? "o0" : t < 1 ? "o1" : "o2"); } }
-      else if (this.overlay === "dom" && this.domTag) el.classList.add(c.systems.some((s) => s.tagIds.includes(this.domTag!)) ? "dy" : "dn");
-      el.querySelectorAll<SVGGElement>(".chip").forEach((ch) => {
-        const s = c.systems.find((x) => x.name === ch.dataset.sys);
-        ch.classList.toggle("obs", this.overlay === "obs" && !!s?.obsolete);
-        ch.classList.toggle("dim", this.overlay === "dom" && !!this.domTag && !s?.tagIds.includes(this.domTag));
-        ch.classList.toggle("hl", ch.dataset.sys === this.hlSys && c.id === this.sel);
-      });
-    }
+    this.vp.querySelectorAll(".chip.hl").forEach((e) => e.classList.remove("hl"));
+    if (this.hlSys) this.vp.querySelectorAll(`.chip[data-tool="${CSS.escape(this.hlSys)}"]`).forEach((e) => e.classList.add("hl"));
   }
 
   private lodFor(k: number): 0 | 1 | 2 {
@@ -405,8 +433,6 @@ export class MapEngine {
       if (force || c._o !== o) { c._o = o; c.el!.classList.toggle("open", o); }
       if (o) open++;
     }
-    const ms = Math.max(2.5, 8 / k);
-    this.svg.querySelectorAll("marker").forEach((m) => { m.setAttribute("markerWidth", String(ms)); m.setAttribute("markerHeight", String(ms)); });
     const level = base === 0 ? 0 : open ? 2 : 1;
     this.svg.dataset.level = String(level);
     this.ev.onView({ level, zoom: k });
@@ -467,23 +493,10 @@ export class MapEngine {
     const s = M.byId.get(this.sel) || M.root;
     this.vp.querySelectorAll(".sel,.rel").forEach((e) => e.classList.remove("sel", "rel"));
     this.svg.classList.toggle("focusing", s.kind !== "root" && s.kind !== "zone");
-    const setM = (g: SVGGElement, on: boolean) => {
-      const p = g.querySelector("path")!;
-      p.setAttribute("marker-end", on ? "url(#e2e-ahp)" : "url(#e2e-ah)");
-      if (p.hasAttribute("marker-start")) p.setAttribute("marker-start", on ? "url(#e2e-ahp)" : "url(#e2e-ah)");
-    };
     if (s.kind !== "root") {
       s.el?.classList.add("sel");
-      const scope = new Set([...subtree(s).map((x) => x.id), ...ancestors(s).map((x) => x.id)]);
-      scope.forEach((id) => M.byId.get(id)?.el?.classList.add("rel"));
-      M.rels.forEach((r, i) => {
-        if (scope.has(r.from) || scope.has(r.to)) {
-          this.relEls[i].classList.add("rel");
-          [r.from, r.to].forEach((id) => { const o = M.byId.get(id)!; [o, ...ancestors(o)].forEach((x) => x.el?.classList.add("rel")); });
-        }
-      });
-      this.relEls.forEach((g) => setM(g, g.classList.contains("rel")));
-    } else this.relEls.forEach((g) => setM(g, false));
+      new Set([...subtree(s).map((x) => x.id), ...ancestors(s).map((x) => x.id)]).forEach((id) => M.byId.get(id)?.el?.classList.add("rel"));
+    }
     this.paint();
   }
 
@@ -525,7 +538,11 @@ export class MapEngine {
         let n = this.M.byId.get(g.dataset.id!)!;
         if (svg.dataset.lod === "overview") while (n.parent && n.kind !== "layer" && n.kind !== "zone" && !n.spine) n = n.parent;
         const chip = hit?.closest(".chip") as SVGGElement | null;
-        if (chip && n.kind === "capability" && n._o) return this.select(n.id, { hlSys: chip.dataset.sys!, fly: n.id !== this.sel });
+        if (chip && n._o) {
+          this.select(n.id, { hlSys: chip.dataset.tool!, fly: n.id !== this.sel });
+          this.ev.onSystem?.(chip.dataset.tool!);
+          return;
+        }
         this.select(n.id);
       }
     };

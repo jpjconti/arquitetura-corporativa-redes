@@ -86,29 +86,24 @@ export const fetchC4DiagramJson = async (): Promise<string | null> => {
   return content || null;
 };
 
-/* --- Arquitetura como código ------------------------------------------------------------ */
-
-export interface ModelVersion { version: number; yaml?: string; comment: string; createdAt: string | null; author: string | null }
-
-export const fetchArchitectureModel = () => api<ModelVersion>("/api/architecture/e2e");
-export const fetchArchitectureVersions = () => api<ModelVersion[]>("/api/architecture/e2e/versions");
-export const saveArchitectureModel = (yaml: string, baseVersion: number | null, comment = "") =>
-  api<ModelVersion>("/api/architecture/e2e", { method: "PUT", json: { yaml, baseVersion, comment } });
+/* --- Planilha (RF-110 a RF-115) ----------------------------------------------------------- */
 
 export interface ImportReport {
-  format: "yaml" | "csv";
-  rows?: number;
-  accentsFixed?: Record<string, string>;
-  accentsUnresolved?: string[];
-  duplicates?: { line: number; layer: string; component: string; system: string; droppedTags: string[] }[];
-  e2eKeysWithoutCategory?: string[];
-  categoriesWithoutBox?: string[];
+  format: "csv";
+  rows: number;
+  accentsFixed: Record<string, string>;
+  accentsUnresolved: string[];
+  duplicates: { line: number; layer: string; component: string; system: string }[];
+  unknownColumns: string[];
+  warnings: string[];
+  removed: { groups: number; categories: number; tools: number; tags: number };
 }
-export interface ImportPreview { layers: number; components: number; systems: number; tags: number; useCases: number; e2e: boolean; report?: ImportReport }
-export const previewCodeImport = (text: string) =>
-  api<ImportPreview>("/api/import/code/preview", { method: "POST", body: text, headers: { "Content-Type": "text/plain" } });
-export const importCode = (text: string) =>
-  api<{ counts: Record<string, number>; e2eVersion?: number }>("/api/import/code", { method: "POST", body: text, headers: { "Content-Type": "text/plain" } });
+export interface ImportPreview { layers: number; components: number; systems: number; tags: number; report: ImportReport }
+const asText = { "Content-Type": "text/plain" };
+export const previewSheetImport = (text: string) =>
+  api<ImportPreview>("/api/import/csv/preview", { method: "POST", body: text, headers: asText });
+export const importSheet = (text: string) =>
+  api<{ counts: Record<string, number> }>("/api/import/csv", { method: "POST", body: text, headers: asText });
 
 /* --- Usuários (admin) --------------------------------------------------------------------- */
 

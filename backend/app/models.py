@@ -89,6 +89,14 @@ class Group(TimestampMixin, Base):
     mermaid_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # Layout no mapa (RF-111). Tudo opcional: sem valores, o desenho é automático.
+    zone: Mapped[str | None] = mapped_column(String(120), nullable=True)  # moldura que agrupa camadas
+    style: Mapped[str | None] = mapped_column(String(16), nullable=True)  # layer | external | bar
+    grid_row: Mapped[int | None] = mapped_column(Integer, nullable=True)  # grade da página: 12 colunas
+    grid_col: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    grid_w: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    grid_h: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    inner_cols: Mapped[int | None] = mapped_column(Integer, nullable=True)  # colunas dentro da camada
 
 
 class Category(TimestampMixin, Base):
@@ -100,6 +108,11 @@ class Category(TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # Layout no mapa (RF-112): bloco dentro da camada e tamanho da caixa no seu contêiner.
+    block: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    block_cols: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    span_w: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    span_h: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Tag(TimestampMixin, Base):
@@ -125,6 +138,16 @@ class Tool(TimestampMixin, Base):
     is_custom_logo: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     stars: Mapped[int | None] = mapped_column(Integer, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # Ficha do sistema (RF-120)
+    purpose: Mapped[str | None] = mapped_column(Text, nullable=True)  # para que serve
+    usage: Mapped[str | None] = mapped_column(Text, nullable=True)  # como é usado
+    access_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    access_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    contact: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    lifecycle: Mapped[str | None] = mapped_column(String(16), nullable=True)  # códigos em app/sheet.py (LIFECYCLE)
+    docs_links: Mapped[list | None] = mapped_column(JsonType, nullable=True)
+    vendor: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class ToolTag(Base):

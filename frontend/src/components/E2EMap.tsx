@@ -4,12 +4,11 @@
  */
 
 import React from "react";
-import { ArrowUp, Loader2, Maximize2, Minus, Plus, Workflow } from "lucide-react";
+import { ArrowUp, Maximize2, Minus, Plus, Workflow } from "lucide-react";
 import type { LandscapeData } from "../types";
 import { LevelMode, MapEngine, Model, ancestors, buildModel } from "../e2emap/engine";
 import { e2eBridge } from "../e2emap/bridge";
 import "../e2emap/e2emap.css";
-import { ModelVersion, fetchArchitectureModel } from "../services/api";
 import { cn } from "../lib/utils";
 
 const LEVELS: { v: LevelMode; label: string; hint: string }[] = [
@@ -19,19 +18,31 @@ const LEVELS: { v: LevelMode; label: string; hint: string }[] = [
   { v: 2, label: "2 · Sistemas", hint: "Sistemas dentro dos componentes" },
 ];
 
-/** Mapa navegável (somente leitura). O código do modelo é editado em Editar → Mapa E2E. */
-export const E2EMap: React.FC<{ data: LandscapeData }> = ({ data }) => {
+interface Props {
+  data: LandscapeData;
+  /** clique num sistema (nível 2): abre a ficha */
+  onSystem?: (toolId: string) => void;
+  /** componente selecionado mudou (id da categoria ou null) */
+  onSelectComponent?: (categoryId: string | null) => void;
+  /** sobreposto ao canvas, no canto inferior direito (ex.: ações de edição) */
+  overlay?: React.ReactNode;
+}
+
+/** Mapa navegável desenhado a partir do cadastro (RF-113). Sem cadastro, mostra como começar. */
+export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, overlay }) => {
   const stageRef = React.useRef<HTMLDivElement>(null);
   const svgRef = React.useRef<SVGSVGElement>(null);
   const vpRef = React.useRef<SVGGElement>(null);
   const engineRef = React.useRef<MapEngine | null>(null);
+  const cb = React.useRef({ onSystem, onSelectComponent });
+  cb.current = { onSystem, onSelectComponent };
 
-  const [server, setServer] = React.useState<ModelVersion | null>(null);
   const [model, setModel] = React.useState<Model | null>(null);
-  const [loadError, setLoadError] = React.useState("");
   const [sel, setSel] = React.useState("e2e");
   const [viewInfo, setViewInfo] = React.useState({ level: 0 as 0 | 1 | 2, zoom: 1 });
   const [level, setLevel] = React.useState<LevelMode>("auto");
+  const title = data.settings?.projectName || "Arquitetura";
+  const empty = !data.groups.length;
 
   // motor do SVG
   React.useEffect(() => {
@@ -39,47 +50,33 @@ export const E2EMap: React.FC<{ data: LandscapeData }> = ({ data }) => {
       onSelect: (id) => {
         setSel(id);
         e2eBridge.publish({ sel: id });
+        const n = eng.M?.byId.get(id);
+        cb.current.onSelectComponent?.(n?.categoryId || null);
         try { history.replaceState(null, "", id === "e2e" ? location.pathname + location.search : "#" + id); } catch { /* ignore */ }
       },
       onView: (v) => setViewInfo((p) => (p.level === v.level && Math.abs(p.zoom - v.zoom) < 0.005 ? p : v)),
+      onSystem: (toolId) => cb.current.onSystem?.(toolId),
     });
     engineRef.current = eng;
     e2eBridge.register((id) => eng.select(id));
     return () => { e2eBridge.register(null); e2eBridge.publish({ model: null, sel: "e2e" }); eng.dispose(); };
   }, []);
 
-  // modelo do servidor
-  React.useEffect(() => {
-    fetchArchitectureModel()
-      .then(setServer)
-      .catch((e) => setLoadError(e?.message || "Não foi possível carregar o modelo E2E."));
-  }, []);
-
-  // (re)constrói quando o modelo ou o cadastro mudam
-  const applyText = React.useCallback((text: string, keepView: boolean) => {
-    const m = buildModel(text, data);
-    setModel(m);
-    engineRef.current!.setModel(m, keepView);
-    e2eBridge.publish({ model: m });
-    return m;
-  }, [data]);
-
+  // (re)constrói o desenho quando o cadastro muda; mantém a câmera depois do primeiro desenho
   const firstBuild = React.useRef(true);
   React.useEffect(() => {
-    if (!server?.yaml) return;
-    try {
-      applyText(server.yaml, !firstBuild.current);
-      if (firstBuild.current) {
-        firstBuild.current = false;
-        const id = decodeURIComponent(location.hash.slice(1));
-        if (id && engineRef.current?.M?.byId.has(id)) setTimeout(() => engineRef.current!.select(id), 200);
-      }
-    } catch (e: any) { setLoadError(e?.message || String(e)); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server, data]);
+    if (empty) { setModel(null); e2eBridge.publish({ model: null }); return; }
+    const m = buildModel(data, title);
+    setModel(m);
+    engineRef.current!.setModel(m, !firstBuild.current);
+    e2eBridge.publish({ model: m });
+    if (firstBuild.current) {
+      firstBuild.current = false;
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id && m.byId.has(id)) setTimeout(() => engineRef.current!.select(id), 200);
+    }
+  }, [data, title, empty]);
 
-
-  // domínio padrão = primeira tag
   React.useEffect(() => { engineRef.current?.setLevel(level); }, [level]);
 
   // Esc sobe um nível quando o foco está no mapa
@@ -100,7 +97,7 @@ export const E2EMap: React.FC<{ data: LandscapeData }> = ({ data }) => {
       {/* cabeçalho do card */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-slate-100">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-slate-800"><Workflow size={16} className="text-indigo-600" /> Arquitetura de Redes · E2E</h2>
+          <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-slate-800"><Workflow size={16} className="text-indigo-600" /> <span className="truncate">{title} · Mapa</span></h2>
           <p className="text-xs text-slate-500 mt-0.5 hidden xl:block">Role para dar zoom, arraste para mover, clique para focar.</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -120,16 +117,18 @@ export const E2EMap: React.FC<{ data: LandscapeData }> = ({ data }) => {
         {/* canvas: ocupa toda a largura; a navegação por lista fica em Macro camadas, na barra lateral */}
         <div ref={stageRef} className="e2e-canvas relative overflow-hidden h-[68vh] min-h-[420px] lg:h-[calc(100vh-190px)] lg:min-h-[520px]" tabIndex={0} aria-label="Mapa da arquitetura">
           <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full" role="img" aria-label="Mapa navegável da arquitetura E2E">
-            <defs>
-              <marker id="e2e-ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a3b1c6" /></marker>
-              <marker id="e2e-ahp" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4f46e5" /></marker>
-            </defs>
             <g ref={vpRef} />
           </svg>
 
-          {!model && (
-            <div className="absolute inset-0 grid place-items-center text-slate-400 text-xs font-semibold px-6 text-center">
-              {loadError ? <span className="text-rose-600">{loadError}</span> : <Loader2 className="animate-spin" />}
+          {empty && (
+            <div className="absolute inset-0 grid place-items-center px-6 text-center">
+              <div className="max-w-md">
+                <p className="text-sm font-extrabold text-slate-700">Nenhuma camada cadastrada ainda</p>
+                <p className="mt-2 text-xs text-slate-500 leading-relaxed">
+                  O mapa é desenhado a partir da planilha. No cabeçalho, abra <b>Planilha</b>, baixe o <b>modelo vazio</b>,
+                  preencha camadas, componentes e sistemas e use <b>Importar planilha</b>.
+                </p>
+              </div>
             </div>
           )}
 
@@ -162,6 +161,8 @@ export const E2EMap: React.FC<{ data: LandscapeData }> = ({ data }) => {
             <button className="w-11 h-10 grid place-items-center rounded-lg text-slate-500" aria-label="Aproximar" onClick={() => engineRef.current?.zoomCenter(1.8)}><Plus size={16} /></button>
             <button className="w-11 h-10 grid place-items-center rounded-lg text-slate-500" aria-label="Ajustar à tela" onClick={() => engineRef.current?.fitAll()}><Maximize2 size={15} /></button>
           </div>
+
+          {overlay && <div className="absolute right-3 bottom-16 sm:bottom-3 sm:right-3 z-10">{overlay}</div>}
 
           {/* nível atual */}
           <div className="absolute left-3 bottom-3 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl h-8 px-2.5 text-[9.5px] font-black uppercase tracking-widest text-slate-400">

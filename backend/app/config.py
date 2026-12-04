@@ -55,7 +55,6 @@ class Settings(BaseSettings):
 
     # Caminhos
     static_dir: Path = Path(__file__).resolve().parent.parent / "static"
-    architecture_seed: Path = Path(__file__).resolve().parents[2] / "architecture" / "e2e.arch.yaml"
 
     # A Vercel limita o corpo da requisição a 4,5 MB; fora dela o limite é 8 MB.
     max_asset_bytes: int = (4 if ON_VERCEL else 8) * 1024 * 1024

@@ -15,7 +15,6 @@ WORKDIR /app/backend
 COPY requirements.txt ./
 RUN pip install -r requirements.txt
 COPY backend/ ./
-COPY architecture/ /app/architecture/
 COPY --from=web /web/dist ./static
 RUN useradd --create-home --uid 10001 app && chown -R app /app
 USER app

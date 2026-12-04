@@ -3,6 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/** Ciclo de vida do sistema (lista fixa, RF-120). Rótulos em LIFECYCLE_LABEL. */
+export type Lifecycle = 'in_use' | 'deploying' | 'planned' | 'retiring' | 'retired';
+export const LIFECYCLE_LABEL: Record<Lifecycle, string> = {
+  in_use: 'Em uso', deploying: 'Em implantação', planned: 'Previsto', retiring: 'A descontinuar', retired: 'Descontinuado',
+};
+
 export interface Tool {
   id: string;
   name: string;
@@ -13,6 +19,16 @@ export interface Tool {
   isCustomLogo?: boolean;
   categoryId: string;
   tagIds?: string[];
+  // Ficha do sistema (RF-120)
+  purpose?: string;
+  usage?: string;
+  accessUrl?: string;
+  accessInstructions?: string;
+  owner?: string;
+  contact?: string;
+  lifecycle?: Lifecycle;
+  docsLinks?: string[];
+  vendor?: string;
 }
 
 export interface Tag {
@@ -27,7 +43,15 @@ export interface Category {
   description?: string;
   groupId: string;
   size?: 1 | 2 | 3;
+  // Layout no mapa (RF-112)
+  block?: string;
+  blockCols?: number;
+  spanW?: number;
+  spanH?: number;
 }
+
+/** Estilo da camada no mapa: normal, domínio externo (caixas escuras) ou barra (faixa estreita). */
+export type GroupStyle = 'layer' | 'external' | 'bar';
 
 export interface Group {
   id: string;
@@ -36,6 +60,14 @@ export interface Group {
   size?: 1 | 2 | 3;
   mermaidCode?: string;
   imageUrl?: string;
+  // Layout no mapa (RF-111): grade da página com 24 colunas; linhas em módulos de 40 px
+  zone?: string;
+  style?: GroupStyle;
+  gridRow?: number;
+  gridCol?: number;
+  gridW?: number;
+  gridH?: number;
+  innerCols?: number;
 }
 
 export interface UseCase {

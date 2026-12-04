@@ -13,6 +13,41 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .models import Asset, Category, Group, ProjectSettings, Tag, Tool, ToolTag, UseCase
+from .sheet import norm_lifecycle, norm_style
+
+# Campos opcionais (JSON camelCase -> coluna, conversor). Layout do mapa e ficha do sistema (v2).
+GROUP_EXTRA = [("zone", "zone", "s"), ("style", "style", "st"), ("gridRow", "grid_row", "i"),
+               ("gridCol", "grid_col", "i"), ("gridW", "grid_w", "i"), ("gridH", "grid_h", "i"),
+               ("innerCols", "inner_cols", "i")]
+CATEGORY_EXTRA = [("block", "block", "s"), ("blockCols", "block_cols", "i"), ("spanW", "span_w", "i"),
+                  ("spanH", "span_h", "i")]
+TOOL_EXTRA = [("purpose", "purpose", "s"), ("usage", "usage", "s"), ("accessUrl", "access_url", "s"),
+              ("accessInstructions", "access_instructions", "s"), ("owner", "owner", "s"),
+              ("contact", "contact", "s"), ("lifecycle", "lifecycle", "lc"), ("docsLinks", "docs_links", "l"),
+              ("vendor", "vendor", "s")]
+
+
+def _extra_out(row: Any, fields: list[tuple[str, str, str]]) -> dict[str, Any]:
+    return {k: getattr(row, col) for k, col, _ in fields}
+
+
+def _extra_in(row: Any, src: dict, fields: list[tuple[str, str, str]]) -> None:
+    for k, col, kind in fields:
+        v = src.get(k)
+        if kind == "i":
+            v = _int(v)
+            v = v if v is None or v > 0 else None
+        elif kind == "st":
+            v = norm_style(v)
+        elif kind == "lc":
+            v = norm_lifecycle(v)
+        elif kind == "l":
+            v = [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else None
+            v = v or None
+        else:
+            v = str(v).strip() if v is not None and str(v).strip() else None
+        setattr(row, col, v)
+
 
 # Chaves de configuração que nunca devem ser persistidas (herança do deploy antigo).
 FORBIDDEN_SETTINGS_KEYS = {"accessPassword", "updatedAt"}
@@ -32,7 +67,7 @@ def _clean(d: dict) -> dict:
 def get_settings_row(db: Session) -> ProjectSettings:
     row = db.get(ProjectSettings, 1)
     if row is None:
-        row = ProjectSettings(id=1, data={"projectName": "Arquitetura Cross Domain"}, revision=0)
+        row = ProjectSettings(id=1, data={"projectName": "Nova arquitetura"}, revision=0)
         db.add(row)
         db.flush()
     return row
@@ -56,19 +91,20 @@ def assemble(db: Session) -> dict[str, Any]:
         "groups": [
             _clean({
                 "id": g.id, "title": g.title, "description": g.description, "size": g.size,
-                "mermaidCode": g.mermaid_code, "imageUrl": g.image_ref,
+                "mermaidCode": g.mermaid_code, "imageUrl": g.image_ref, **_extra_out(g, GROUP_EXTRA),
             })
             for g in groups
         ],
         "categories": [
-            _clean({"id": c.id, "title": c.title, "description": c.description, "groupId": c.group_id, "size": c.size})
+            _clean({"id": c.id, "title": c.title, "description": c.description, "groupId": c.group_id, "size": c.size,
+                    **_extra_out(c, CATEGORY_EXTRA)})
             for c in cats
         ],
         "tools": [
             _clean({
                 "id": t.id, "name": t.name, "description": t.description or "", "website": t.website,
                 "logoUrl": t.logo_url, "isCustomLogo": t.is_custom_logo, "stars": t.stars,
-                "categoryId": t.category_id, "tagIds": tag_ids_by_tool.get(t.id, []),
+                "categoryId": t.category_id, "tagIds": tag_ids_by_tool.get(t.id, []), **_extra_out(t, TOOL_EXTRA),
             })
             for t in tools
         ],
@@ -156,6 +192,7 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
         row.title, row.description, row.size = _str(g.get("title")), g.get("description"), _int(g.get("size"))
         row.mermaid_code, row.position = g.get("mermaidCode"), pos
         row.image_ref = _offload(db, g.get("imageUrl"), f"group_{gid}")
+        _extra_in(row, g, GROUP_EXTRA)
         db.add(row)
 
     db.flush()
@@ -174,6 +211,7 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
         row = cat_rows.get(cid) or Category(id=cid)
         row.group_id, row.title = _str(c.get("groupId")), _str(c.get("title"))
         row.description, row.size, row.position = c.get("description"), _int(c.get("size")), pos
+        _extra_in(row, c, CATEGORY_EXTRA)
         db.add(row)
 
     db.flush()
@@ -195,6 +233,7 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
         row.description, row.website = _str(t.get("description")), t.get("website")
         row.logo_url, row.is_custom_logo, row.stars = t.get("logoUrl"), t.get("isCustomLogo"), _int(t.get("stars"))
         row.position = pos
+        _extra_in(row, t, TOOL_EXTRA)
         db.add(row)
         seen_link: set[str] = set()
         for lpos, tag_id in enumerate(t.get("tagIds") or []):

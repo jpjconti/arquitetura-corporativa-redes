@@ -42,7 +42,8 @@ import { cn } from "./lib/utils";
 import { saveAs } from "file-saver";
 import { generateToolDetails, generateToolIcon } from "./services/aiService";
 import { canWrite, isAdmin, getCurrentUser, login as apiLogin, logout as apiLogout, ROLE_LABEL } from "./services/auth";
-import { CodeTransferMenu } from "./components/CodeTransferMenu";
+import { SheetMenu, requestSheetImport } from "./components/SheetMenu";
+import { downloadFrom } from "./services/http";
 import { UsersPanel } from "./components/UsersPanel";
 import { SankeyChart } from "./components/SankeyChart";
 import { GroupSankeyChart } from "./components/GroupSankeyChart";
@@ -53,7 +54,6 @@ import { ExportButton } from "./components/ExportButton";
 import { DocumentationView } from "./components/DocumentationView";
 import { E2EArchitectureView } from "./components/E2EArchitectureView";
 import { E2ELayerTree } from "./components/E2ELayerTree";
-import { E2EModelEditor } from "./components/E2EModelEditor";
 import { GroupArchitectureViewer } from "./components/GroupArchitectureViewer";
 import { UseCaseViewer } from "./components/UseCaseViewer";
 import { ImageUploader } from "./components/ImageUploader";
@@ -144,8 +144,6 @@ export default function App() {
     moveGroup,
     updateSettings,
     importData,
-    exportToCSV,
-    importFromCSV,
     resetData,
     addTag,
     updateTag,
@@ -573,7 +571,7 @@ export default function App() {
             >
               <Sparkles size={12} className={cn("text-indigo-600", isChatOpen && "text-indigo-400")} />
             </button>
-            <CodeTransferMenu canImport={isAuthenticated} compact />
+            <SheetMenu canImport={isAuthenticated} compact />
             <button
               onClick={() => {
                 if (isAuthenticated) {
@@ -672,7 +670,7 @@ export default function App() {
 
           <div className="h-6 w-[1px] bg-slate-200 mx-1 hidden md:block" />
 
-          <CodeTransferMenu canImport={isAuthenticated} />
+          <SheetMenu canImport={isAuthenticated} />
           {isAdmin() && (
             <button
               onClick={() => setShowUsersPanel(true)}
@@ -1953,11 +1951,6 @@ export default function App() {
               className="flex-1 h-full overflow-y-auto bg-slate-50 p-4 md:p-8"
             >
               <div className="max-w-5xl mx-auto">
-                {/* Código do modelo do mapa E2E (página inicial) */}
-                <div className="mb-6">
-                  <E2EModelEditor data={data} canEdit={isAuthenticated} />
-                </div>
-
                 {/* Diagrama legado (imagem / Mermaid), mantido para consulta */}
                 <details className="group mb-8">
                   <summary className="cursor-pointer list-none flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 px-1 mb-3">
@@ -2050,26 +2043,22 @@ export default function App() {
 
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => exportToCSV()}
+                        onClick={() => downloadFrom("/api/export/csv", "arquitetura.csv")}
                         className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
-                        title="Export structure as CSV"
+                        title="Exportar o cadastro completo como planilha"
                       >
-                        <Download size={14} /> Export CSV
+                        <Download size={14} /> Exportar planilha
                       </button>
-                      <label className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm cursor-pointer">
-                        <Upload size={14} /> Import CSV
+                      <label className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm cursor-pointer" title="Carga completa: substitui o cadastro (com prévia)">
+                        <Upload size={14} /> Importar planilha
                         <input
                           type="file"
                           accept=".csv"
                           className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0];
-                            if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (re) =>
-                                importFromCSV(re.target?.result as string);
-                              reader.readAsText(file);
-                            }
+                            if (file) requestSheetImport(file);
+                            e.currentTarget.value = "";
                           }}
                         />
                       </label>

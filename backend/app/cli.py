@@ -23,9 +23,9 @@ from typing import Any
 import httpx
 from sqlalchemy import func, select
 
-from . import architecture, bundle, csvload
+from . import sheet
 from .db import SessionLocal
-from .landscape import assemble, get_settings_row, put_asset, sync
+from .landscape import assemble, put_asset, sync
 from .models import Asset, AuditLog, User
 from .security import ROLES, hash_password
 
@@ -158,61 +158,41 @@ def cmd_check_encoding(_: argparse.Namespace) -> None:
           "corrija pelo portal ou por um JSON revisado com import-json.")
 
 
-def cmd_export_code(a: argparse.Namespace) -> None:
-    with SessionLocal() as db:
-        Path(a.file).write_text(bundle.dump(bundle.to_bundle(db, include_images=a.images)), encoding="utf-8")
-    print(f"Arquitetura exportada como código em {a.file}.")
-
-
-def _csv_report_comments(rep: dict) -> str:
-    lines = [f"# Gerado da planilha: {rep['rows']} linhas.",
-             f"# Acentos restaurados: {len(rep['accentsFixed'])} palavras"
-             + (f"; sem correção: {', '.join(rep['accentsUnresolved'])}" if rep["accentsUnresolved"] else "") + "."]
-    for d in rep["duplicates"]:
-        extra = f" (tags descartadas: {', '.join(d['droppedTags'])})" if d["droppedTags"] else ""
-        lines.append(f"# Linha {d['line']}: \"{d['system']}\" repetido em {d['component']}; mantida a primeira ocorrência{extra}.")
-    return "\n".join(lines) + "\n"
-
-
-def cmd_csv_to_code(a: argparse.Namespace) -> None:
+def cmd_import_csv(a: argparse.Namespace) -> None:
+    """Carga completa pela planilha (mesmas regras da importação pelo portal)."""
+    text = Path(a.file).read_text(encoding="utf-8")
+    if not sheet.is_sheet(text):
+        sys.exit("Erro: a planilha precisa das colunas Group e Category no cabeçalho.")
     try:
-        doc, rep = csvload.from_csv(Path(a.file).read_text(encoding="utf-8"))
+        data, rep = sheet.parse(text)
     except ValueError as e:
         sys.exit(f"Erro: {e}")
-    if a.e2e:  # junta o modelo do mapa: a importação salva uma nova versão dele
-        import yaml
-        doc["e2e"] = yaml.safe_load(Path(a.e2e).read_text(encoding="utf-8"))
-    out = Path(a.output or Path(a.file).with_suffix(".acd.yaml"))
-    out.write_text(_csv_report_comments(rep) + bundle.dump(doc), encoding="utf-8")
-    print(f"{out}: {len(doc['layers'])} camadas, {sum(len(x.get('components', [])) for x in doc['layers'])} componentes, "
-          f"{sum(len(c.get('systems', [])) for x in doc['layers'] for c in x.get('components', []))} sistemas, "
-          f"{len(doc['tags'])} tags; {len(rep['accentsFixed'])} palavras com acento restaurado; "
-          f"{len(rep['duplicates'])} linhas repetidas descartadas.")
-
-
-def cmd_import_code(a: argparse.Namespace) -> None:
-    text = Path(a.file).read_text(encoding="utf-8")
-    try:
-        doc = csvload.from_csv(text)[0] if csvload.is_csv(text) else bundle.parse(text)
-        landscape, e2e = bundle.to_landscape(doc)
-    except (bundle.BundleError, ValueError) as e:
-        sys.exit(f"Erro: {e}")
     with SessionLocal() as db:
-        if not doc.get("project"):  # mantém nome/descrição/versão atuais do projeto
-            landscape["settings"] = {**dict(get_settings_row(db).data or {}), **landscape["settings"]}
-        report = sync(db, landscape)
-        if e2e:
-            report["e2eVersion"] = architecture.save_version(db, e2e, None, f"Importado de {Path(a.file).name}").version
-        db.add(AuditLog(user_id=None, action="code.import", detail={"source": Path(a.file).name, **report["counts"]}))
+        current = assemble(db)
+        data["settings"] = dict(current.get("settings") or {})
+        data["useCases"] = current.get("useCases", [])
+        colors = {t["name"].casefold(): t.get("color") for t in current["tags"] if t.get("color")}
+        for t in data["tags"]:
+            t["color"] = colors.get(t["name"].casefold(), t.get("color"))
+        report = sync(db, data)
+        db.add(AuditLog(user_id=None, action="sheet.import", detail={"source": Path(a.file).name, **report["counts"]}))
         db.commit()
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    for w in rep["warnings"]:
+        print("Aviso:", w)
+    print(f"{len(rep['accentsFixed'])} palavras com acento restaurado; {len(rep['duplicates'])} linhas repetidas ignoradas.")
+    print(json.dumps(report["counts"], indent=2, ensure_ascii=False))
 
 
 def cmd_export_csv(a: argparse.Namespace) -> None:
     with SessionLocal() as db:
-        text = bundle.landscape_csv(db) if a.scope == "landscape" else bundle.e2e_csv(db)
+        text = sheet.export(assemble(db))
     Path(a.file).write_text(text, encoding="utf-8")
-    print(f"CSV ({a.scope}) exportado em {a.file}.")
+    print(f"Planilha exportada em {a.file}.")
+
+
+def cmd_template(a: argparse.Namespace) -> None:
+    Path(a.file).write_text(sheet.template(), encoding="utf-8")
+    print(f"Modelo de planilha gravado em {a.file}.")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -244,24 +224,16 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("check-encoding", help="lista textos com acentos corrompidos")
     c.set_defaults(fn=cmd_check_encoding)
 
-    c = sub.add_parser("export-code", help="exporta a arquitetura inteira como código (YAML acd/v1)")
+    c = sub.add_parser("import-csv", help="carga completa pela planilha CSV (substitui camadas, componentes, sistemas e tags)")
     c.add_argument("file")
-    c.add_argument("--images", action="store_true", help="embute as imagens no YAML")
-    c.set_defaults(fn=cmd_export_code)
+    c.set_defaults(fn=cmd_import_csv)
 
-    c = sub.add_parser("csv-to-code", help="converte a planilha CSV do portal num pacote YAML acd/v1 (sem tocar no banco)")
+    c = sub.add_parser("template", help="grava o modelo vazio da planilha")
     c.add_argument("file")
-    c.add_argument("-o", "--output", help="arquivo de saída (padrão: <planilha>.acd.yaml)")
-    c.add_argument("--e2e", help="inclui um modelo do mapa E2E (ex.: ../architecture/e2e.arch.yaml)")
-    c.set_defaults(fn=cmd_csv_to_code)
+    c.set_defaults(fn=cmd_template)
 
-    c = sub.add_parser("import-code", help="importa um pacote YAML acd/v1 ou a planilha CSV (substitui o cadastro)")
+    c = sub.add_parser("export-csv", help="exporta a planilha completa (formato v2)")
     c.add_argument("file")
-    c.set_defaults(fn=cmd_import_code)
-
-    c = sub.add_parser("export-csv", help="exporta o CSV completo das camadas (ou do mapa E2E)")
-    c.add_argument("file")
-    c.add_argument("--scope", choices=["landscape", "e2e"], default="landscape")
     c.set_defaults(fn=cmd_export_csv)
 
     a = p.parse_args(argv)

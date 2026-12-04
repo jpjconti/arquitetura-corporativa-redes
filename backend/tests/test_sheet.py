@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Planilha v2 (RF-110 a RF-115, RF-120): cabeçalhos, layout, ficha, carga completa e exportação."""
+
+import pathlib
+
+from app import sheet
+
+EXAMPLE = pathlib.Path(__file__).resolve().parents[2] / "examples" / "arquitetura-exemplo.csv"
+HDR = {"content-type": "text/plain"}
+
+LEGACY = (
+    "Group,Group Description,Group Size,Category,Category Description,Category Size,Tool Name,Website,Description,Tags\n"
+    '"DADOS","Camada de dados.","3","INGESTION","Coleta e ingest�o cont�nua.","3","Kafka","","Streaming","Core, Legado"\n'
+    '"DADOS","","3","INGESTION","","3","kafka ","","duplicado","Core"\n'
+    '"DADOS","","3","VAZIO","Sem sistemas: ingestão futura.","3","","","",""\n'
+    '"REDE","Fun��es de rede.","3","NEF","Un��o do 3GPP; redes �pticas.","3","","","",""\n'
+)
+
+
+def test_legacy_ten_column_sheet_still_imports():
+    assert sheet.is_sheet(LEGACY)
+    data, rep = sheet.parse(LEGACY)
+    assert [g["title"] for g in data["groups"]] == ["DADOS", "REDE"]
+    assert [c["title"] for c in data["categories"]] == ["INGESTION", "VAZIO", "NEF"]
+    assert data["categories"][0]["description"] == "Coleta e ingestão contínua."
+    assert data["groups"][1]["description"] == "Funções de rede."
+    assert data["categories"][2]["description"] == "Função do 3GPP; redes ópticas."
+    assert [t["name"] for t in data["tools"]] == ["Kafka"]  # repetido (maiúsculas/espaços) ignorado
+    assert rep["duplicates"][0]["line"] == 3
+    assert [t["name"] for t in data["tags"]] == ["Core", "Legado"]
+
+
+def test_portuguese_headers_any_order_layout_and_details():
+    text = (
+        "Sistema,Componente,Camada,Bloco,Estilo,Linha,Coluna,Largura,Altura,Para que serve,Ciclo de vida,Documentação,Fornecedor\n"
+        "Sys A,Comp 1,Camada X,Bloco 1,barra,2,10,3,4,Faz A,A descontinuar,http://a | http://b,ACME\n"
+        "Sys B,Comp 2,Camada X,,,,,,,Faz B,Previsto,,\n"
+        "Sys C,Comp 3,Camada X,,,,,,,,status estranho,,\n"
+    )
+    data, rep = sheet.parse(text)
+    g = data["groups"][0]
+    assert (g["style"], g["gridRow"], g["gridCol"], g["gridW"], g["gridH"]) == ("bar", 2, 10, 3, 4)
+    a, b, c = data["tools"]
+    assert a["purpose"] == "Faz A" and a["lifecycle"] == "retiring" and a["docsLinks"] == ["http://a", "http://b"]
+    assert a["vendor"] == "ACME" and b["lifecycle"] == "planned" and "lifecycle" not in c
+    assert data["categories"][0]["block"] == "Bloco 1"
+    assert any("status estranho" in w for w in rep["warnings"])
+
+
+def test_same_component_name_in_different_blocks_is_two_boxes():
+    text = ("Group,Block,Category,Tool Name\n"
+            "Resource,Fixed,EMS,EMS Fixo\nResource,RAN,EMS,EMS RAN\nResource,RAN,EMS,EMS RAN 2\n")
+    data, _ = sheet.parse(text)
+    assert [(c["block"], c["title"]) for c in data["categories"]] == [("Fixed", "EMS"), ("RAN", "EMS")]
+    assert len(data["tools"]) == 3
+
+
+def test_overlapping_layers_warn():
+    text = ("Group,Group Row,Group Column,Group Width,Group Height,Category\n"
+            "A,1,1,6,2,x\nB,2,4,6,2,y\nC,5,1,12,1,z\n")
+    _, rep = sheet.parse(text)
+    assert rep["warnings"] == ['As camadas "A" e "B" ocupam a mesma área da grade.']
+
+
+def test_example_export_roundtrip_is_identical():
+    data, rep = sheet.parse(EXAMPLE.read_text(encoding="utf-8"))
+    assert (len(data["groups"]), len(data["categories"]), len(data["tools"])) == (5, 17, 11)
+    assert not rep["warnings"] and not rep["unknownColumns"]
+    again, _ = sheet.parse(sheet.export(data))
+    assert again == data
+
+
+def test_import_preview_and_full_replacement_keep_project_and_tag_colors(editor):
+    editor.put("/api/landscape", json={"settings": {"projectName": "Meu Projeto"}, "groups": [{"id": "g_old", "title": "Velha"}],
+                                       "categories": [], "tools": [], "tags": [{"id": "tag_core", "name": "Core", "color": "#123456"}]})
+    text = EXAMPLE.read_bytes()
+    prev = editor.post("/api/import/csv/preview", content=text, headers=HDR).json()
+    assert (prev["layers"], prev["components"], prev["systems"], prev["tags"]) == (5, 17, 11, 2)
+    assert prev["report"]["removed"]["groups"] == 1
+    r = editor.post("/api/import/csv", content=text, headers=HDR)
+    assert r.status_code == 200, r.text
+    data = editor.get("/api/landscape").json()
+    assert data["settings"]["projectName"] == "Meu Projeto"
+    assert [g["title"] for g in data["groups"]] == ["Parceiros", "Canais", "Serviços", "Dados", "Integração"]
+    assert next(t for t in data["tags"] if t["name"] == "Core")["color"] == "#123456"
+    oms = next(t for t in data["tools"] if t["name"] == "OMS")
+    assert oms["accessUrl"] == "https://oms.exemplo.com" and oms["lifecycle"] == "in_use"
+    assert oms["docsLinks"] == ["https://wiki.exemplo.com/oms", "https://wiki.exemplo.com/oms/runbook"]
+    exported = editor.get("/api/export/csv").content.decode("utf-8-sig")
+    assert exported.splitlines()[0].startswith('"Group","Group Description","Group Zone","Group Style"')
+    assert "Em uso" in exported and "barra" in exported
+    # reimportar a exportação mantém os mesmos ids (não duplica)
+    ids = {t["id"] for t in data["tools"]}
+    editor.post("/api/import/csv", content=exported.encode(), headers=HDR)
+    assert {t["id"] for t in editor.get("/api/landscape").json()["tools"]} == ids
+
+
+def test_import_rejects_non_sheet_and_template_is_valid(editor):
+    assert editor.post("/api/import/csv/preview", content=b"apiVersion: acd/v1\n", headers=HDR).status_code == 422
+    tpl = editor.get("/api/export/csv/template").content.decode("utf-8-sig")
+    data, rep = sheet.parse(tpl)
+    assert len(data["tools"]) == 1 and not rep["warnings"]
+
+
+def test_landscape_put_normalizes_style_and_lifecycle(editor):
+    r = editor.put("/api/landscape", json={
+        "settings": {}, "tags": [], "useCases": [],
+        "groups": [{"id": "g", "title": "G", "style": "barra", "gridRow": "0"}],
+        "categories": [{"id": "c", "title": "C", "groupId": "g", "spanW": 2}],
+        "tools": [{"id": "t", "name": "T", "categoryId": "c", "lifecycle": "Previsto", "docsLinks": ["x", " "]}]})
+    assert r.status_code == 200, r.text
+    d = editor.get("/api/landscape").json()
+    assert d["groups"][0]["style"] == "bar" and "gridRow" not in d["groups"][0]
+    assert d["categories"][0]["spanW"] == 2
+    assert d["tools"][0]["lifecycle"] == "planned" and d["tools"][0]["docsLinks"] == ["x"]
