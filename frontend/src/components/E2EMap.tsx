@@ -65,11 +65,11 @@ export const E2EMap: React.FC<Props> = ({ data, onSystem, onSelectComponent, ove
   // (re)constrói o desenho quando o cadastro muda; mantém a câmera depois do primeiro desenho
   const firstBuild = React.useRef(true);
   React.useEffect(() => {
-    if (empty) { setModel(null); e2eBridge.publish({ model: null }); return; }
+    if (empty) { setModel(null); e2eBridge.publish({ model: null, empty: true }); return; }
     const m = buildModel(data, title);
     setModel(m);
     engineRef.current!.setModel(m, !firstBuild.current);
-    e2eBridge.publish({ model: m });
+    e2eBridge.publish({ model: m, empty: false });
     if (firstBuild.current) {
       firstBuild.current = false;
       const id = decodeURIComponent(location.hash.slice(1));

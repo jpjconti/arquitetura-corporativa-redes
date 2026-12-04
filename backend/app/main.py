@@ -48,7 +48,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Arquitetura Corporativa de Redes", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="Portal de Arquitetura", version="2.0.0", lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
 

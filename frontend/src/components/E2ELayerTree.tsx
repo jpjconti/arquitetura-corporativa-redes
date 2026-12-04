@@ -55,7 +55,7 @@ const Row: React.FC<{ n: MapNode; depth: number; sel: string; open: Set<string>;
 };
 
 export const E2ELayerTree: React.FC<{ onPick?: () => void }> = ({ onPick = () => {} }) => {
-  const { model, sel } = useE2EBridge();
+  const { model, sel, empty } = useE2EBridge();
   const [open, setOpen] = React.useState<Set<string>>(new Set());
 
   // abre o caminho até o elemento selecionado no mapa
@@ -66,7 +66,7 @@ export const E2ELayerTree: React.FC<{ onPick?: () => void }> = ({ onPick = () =>
     if (path.length) setOpen((prev) => (path.every((id) => prev.has(id)) ? prev : new Set([...prev, ...path])));
   }, [model, sel]);
 
-  if (!model) return <p className="px-2.5 py-2 text-[11px] text-slate-400">Carregando o mapa…</p>;
+  if (!model) return <p className="px-2.5 py-2 text-[11px] text-slate-400">{empty ? "Nenhuma camada cadastrada. Importe uma planilha." : "Carregando o mapa…"}</p>;
   const layers = model.list.filter((n) => n.kind === "layer");
   const toggle = (id: string) => setOpen((prev) => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
 

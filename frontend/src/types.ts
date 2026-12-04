@@ -88,6 +88,11 @@ export interface LandscapeSettings {
   e2eImageUrl?: string;
   lastUpdated?: string;
   internalStatus?: string;
+  // Textos do portal (RNF-060): nada específico de um domínio fica no código
+  environmentLabel?: string;   // etiqueta ao lado de "Visão geral" no card do projeto
+  guidelines?: string;         // card "Diretrizes de leitura" (vazio = card oculto)
+  contactInfo?: string;        // card "Contato e governança" (vazio = card oculto)
+  teamName?: string;           // rodapé "Desenvolvido por"
   ragEndpoint?: string;
   ragHeaders?: string;
   ragEnabled?: boolean;

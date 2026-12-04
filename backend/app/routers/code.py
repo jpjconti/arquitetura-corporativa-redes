@@ -8,13 +8,14 @@ projeto (nome, versão etc.) e as cores das tags com o mesmo nome são mantidos.
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from fastapi.responses import Response
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import sheet
 from ..db import get_db
 from ..landscape import assemble, get_settings_row, sync
-from ..models import AuditLog, User
-from ..security import current_user, require_editor
+from ..models import Asset, AuditLog, User
+from ..security import current_user, require_admin, require_editor
 
 router = APIRouter(prefix="/api", tags=["planilha"])
 
@@ -74,3 +75,34 @@ def import_csv(text: str = Body(..., media_type="text/plain"), user: User = Depe
     db.commit()
     get_settings_row(db)
     return report
+
+
+@router.get("/export/backup")
+def export_backup(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Backup completo em JSON (inclui casos de uso, configurações e imagens embutidas)."""
+    import json
+
+    from ..cli import _resolve_refs
+
+    data = assemble(db)
+    data.pop("revision", None)
+    assets = {a.id: a.content for a in db.scalars(select(Asset)).all()}
+    _resolve_refs(data, lambda rid: assets.get(rid))
+    return Response(json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="arquitetura-backup.json"'})
+
+
+RESET_PHRASE = "APAGAR TUDO"
+
+
+@router.post("/admin/reset")
+def reset_architecture(body: dict = Body(...), user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Nova arquitetura (RF-130): apaga cadastro, casos de uso, imagens e configurações. Usuários ficam."""
+    if (body or {}).get("confirm") != RESET_PHRASE:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f'Para confirmar, envie "confirm": "{RESET_PHRASE}".')
+    report = sync(db, {"settings": {"projectName": "Nova arquitetura"}, "groups": [], "categories": [], "tools": [],
+                       "tags": [], "useCases": []})
+    db.execute(delete(Asset))
+    db.add(AuditLog(user_id=user.id, action="architecture.reset", detail=report["counts"]))
+    db.commit()
+    return {"ok": True}

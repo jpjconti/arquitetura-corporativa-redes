@@ -23,7 +23,8 @@ import {
   ZoomOut,
   Maximize2,
   Minimize2,
-  AlertCircle
+  AlertCircle,
+  Plus,
 } from "lucide-react";
 import { LandscapeData, LandscapeSettings } from "../types";
 import { MermaidViewer } from "./MermaidViewer";
@@ -39,6 +40,10 @@ interface E2EArchitectureViewProps {
   onOpenSettings: () => void;
   onAddGroup?: (group: { title: string; description?: string }) => void;
   onUpdateSettings?: (settings: Partial<LandscapeSettings>) => void;
+  /** abre a ficha de um sistema */
+  onOpenSystem?: (toolId: string) => void;
+  /** editor/admin: adicionar sistema no componente selecionado */
+  onAddSystem?: (categoryId: string) => void;
 }
 
 export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
@@ -48,7 +53,11 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
   onOpenSettings,
   onAddGroup,
   onUpdateSettings,
+  onOpenSystem,
+  onAddSystem,
 }) => {
+  const [selectedComponent, setSelectedComponent] = React.useState<string | null>(null);
+  const selectedCat = data.categories.find((c) => c.id === selectedComponent);
   const { projectName, projectDescription, version, lastUpdated, themeColor, e2eMermaid, e2eDiagramJson, e2eImageUrl, internalStatus } = data.settings;
   const [imageError, setImageError] = React.useState(false);
   const [isC4BuilderOpen, setIsC4BuilderOpen] = React.useState(false);
@@ -278,11 +287,13 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
               themeColor || "bg-[#4f46e5]"
             )}>
               <span className="w-1 h-1 rounded-full bg-white/70 animate-pulse shrink-0" />
-              Visão Geral E2E
+              Visão geral
             </span>
-            <span className="bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 rounded-full text-[8.5px] font-medium text-slate-500 uppercase tracking-widest flex items-center justify-center">
-              Ambiente de Redes e Sistemas
-            </span>
+            {data.settings.environmentLabel && (
+              <span className="bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 rounded-full text-[8.5px] font-medium text-slate-500 uppercase tracking-widest flex items-center justify-center">
+                {data.settings.environmentLabel}
+              </span>
+            )}
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight leading-none">
             {projectName}
@@ -320,7 +331,17 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
       </div>
 
       {/* 2. Mapa E2E como código (modo Auto) */}
-      <E2EMap data={data} />
+      <E2EMap
+        data={data}
+        onSystem={onOpenSystem}
+        onSelectComponent={setSelectedComponent}
+        overlay={isAuthenticated && onAddSystem && selectedCat ? (
+          <button onClick={() => onAddSystem(selectedCat.id)}
+            className="h-10 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold shadow-lg shadow-indigo-200 flex items-center gap-1.5 max-w-[260px]">
+            <Plus size={14} className="shrink-0" /> <span className="truncate">Adicionar sistema em {selectedCat.title}</span>
+          </button>
+        ) : null}
+      />
 
       {/* 3. Diagrama legado (imagem / Mermaid / C4 builder), mantido para consulta */}
       <details className="group" open={showLegacy} onToggle={(e) => setShowLegacy((e.target as HTMLDetailsElement).open)}>
@@ -333,7 +354,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
           <div className="space-y-1">
             <h2 className="text-sm sm:text-base font-extrabold text-slate-850 flex items-center gap-2">
               <Workflow size={15} className="text-indigo-600 shrink-0" />
-              Arquitetura de Redes - E2E
+              {projectName || "Arquitetura"} · diagrama
             </h2>
             <p className="text-[10px] sm:text-xs text-slate-400 font-semibold border-0">
               Fluxo integrado de representação técnica. Clique no botão de visualização por camadas para ver os sistemas.
@@ -545,39 +566,27 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
         </div>
       </details>
 
-      {/* 4. Legend & Structural Rules Card */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 md:col-span-2">
-          <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
-            <Info size={14} className="text-slate-400" />
-            Diretrizes de Leitura e Fluxo de Governança
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-            <div className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-700 block">Diretrizes e Fluxo de Governança</span>
-              <p className="text-slate-400 text-[11px] leading-relaxed font-normal">
-                Desenho da Macro Arquietura Cross-Domain que visa evitar sobreposição de componentes no framework da VP de Redes. Cada camada e cada componente na arquitetura tem uma função específica e visa atender uma abordagem de automação.
-              </p>
+      {/* 4. Textos do projeto (configurações): só aparecem se preenchidos */}
+      {(data.settings.guidelines || data.settings.contactInfo) && (
+        <div className={cn("grid grid-cols-1 gap-6", data.settings.guidelines && data.settings.contactInfo && "md:grid-cols-3")}>
+          {data.settings.guidelines && (
+            <div className={cn("bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3", data.settings.contactInfo && "md:col-span-2")}>
+              <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
+                <Info size={14} className="text-slate-400" /> Diretrizes de leitura
+              </h3>
+              <p className="text-slate-500 text-[12px] leading-relaxed whitespace-pre-line">{data.settings.guidelines}</p>
             </div>
-            <div className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-700 block">Informações</span>
-              <p className="text-slate-400 text-[11px] leading-relaxed font-normal">
-                Detalhes e explicação estão disponíveis no menu documentação. Os menus de macro camada à esquerda permitem navegar em cada uma das camadas buscando sistemas e mapas de calor dos componentes com o objetivo de obter maior sinergia nos projetos. Utilize a barra de busca para encontrar sistemas, seus papeis e funcionalidades.
-              </p>
+          )}
+          {data.settings.contactInfo && (
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-slate-400" /> Contato e governança
+              </h3>
+              <p className="text-slate-500 text-[12px] leading-relaxed whitespace-pre-line break-words">{data.settings.contactInfo}</p>
             </div>
-          </div>
+          )}
         </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h3 className="text-xs font-black uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
-            <ShieldCheck size={14} className="text-slate-450" />
-            Integridade e Governança
-          </h3>
-          <p className="text-slate-400 text-[11px] leading-relaxed font-normal">
-            Acompanhe a versão, atualização e status interno para duvidas relacionadas a evolução das versões. Em caso de duvida encontre mais informações com: jean.conti@telefonica.com / adriana.conceicao@telefonica.com / emerson.nilton@telefonica.com
-          </p>
-        </div>
-      </div>
+      )}
 
       {/* Exploded Immersive Modal */}
       <AnimatePresence>
@@ -596,7 +605,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
                     Modo Imersivo
                   </span>
                   <h2 className="text-xs sm:text-sm font-extrabold tracking-tight">
-                    Arquitetura de Redes - E2E
+                    {projectName || "Arquitetura"} · diagrama
                   </h2>
                 </div>
                 <p className="hidden sm:block text-[10px] text-slate-400">

@@ -10,7 +10,7 @@
 import React from "react";
 import type { Model } from "./engine";
 
-type State = { model: Model | null; sel: string };
+type State = { model: Model | null; sel: string; empty?: boolean };
 type Go = (id: string) => void;
 
 let state: State = { model: null, sel: "e2e" };

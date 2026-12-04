@@ -59,7 +59,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-lg shadow-indigo-100">
             <LayoutGrid size={20} />
           </div>
-          <h1 className="mt-4 text-sm font-black tracking-[0.12em] uppercase text-slate-800">Arquitetura Cross Domain</h1>
+          <h1 className="mt-4 text-sm font-black tracking-[0.12em] uppercase text-slate-800">Portal de Arquitetura</h1>
           <p className="mt-1 text-xs font-medium text-slate-400">Macro blocos e divisão de componentes.</p>
         </div>
 

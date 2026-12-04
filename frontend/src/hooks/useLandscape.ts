@@ -363,7 +363,7 @@ export function useLandscape() {
     const newTool = { 
       ...tool, 
       id: `t_${Date.now()}`,
-      tagIds: tool.tagIds ?? data.tags.map(t => t.id)
+      tagIds: tool.tagIds ?? []
     };
     setData((prev) => ({ ...prev, tools: [...prev.tools, newTool] }));
   };

@@ -190,7 +190,7 @@ class Asset(Base):
 
 
 class ArchitectureModelVersion(Base):
-    """Cada gravação do modelo YAML do mapa E2E gera uma nova versão (histórico completo)."""
+    """Histórico do antigo modelo YAML do mapa (v1). Sem uso desde a v2 (ADR-007); mantido para consulta."""
 
     __tablename__ = "architecture_model_versions"
     __table_args__ = (UniqueConstraint("model", "version"),)

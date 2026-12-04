@@ -113,3 +113,18 @@ def test_landscape_put_normalizes_style_and_lifecycle(editor):
     assert d["groups"][0]["style"] == "bar" and "gridRow" not in d["groups"][0]
     assert d["categories"][0]["spanW"] == 2
     assert d["tools"][0]["lifecycle"] == "planned" and d["tools"][0]["docsLinks"] == ["x"]
+
+
+def test_reset_requires_admin(editor):
+    assert editor.post("/api/admin/reset", json={"confirm": "APAGAR TUDO"}).status_code == 403
+
+
+def test_backup_and_reset_new_architecture(admin):
+    admin.post("/api/import/csv", content=EXAMPLE.read_bytes(), headers=HDR)
+    backup = admin.get("/api/export/backup").json()
+    assert len(backup["tools"]) == 11
+    assert admin.post("/api/admin/reset", json={"confirm": "sim"}).status_code == 400
+    assert admin.post("/api/admin/reset", json={"confirm": "APAGAR TUDO"}).status_code == 200
+    data = admin.get("/api/landscape").json()
+    assert data["groups"] == [] and data["tools"] == [] and data["settings"]["projectName"] == "Nova arquitetura"
+    assert admin.get("/api/auth/me").status_code == 200  # usuários continuam

@@ -43,6 +43,9 @@ import { saveAs } from "file-saver";
 import { generateToolDetails, generateToolIcon } from "./services/aiService";
 import { canWrite, isAdmin, getCurrentUser, login as apiLogin, logout as apiLogout, ROLE_LABEL } from "./services/auth";
 import { SheetMenu, requestSheetImport } from "./components/SheetMenu";
+import { SystemDrawer } from "./components/SystemDrawer";
+import { NewArchitecturePanel } from "./components/NewArchitecturePanel";
+import { e2eBridge } from "./e2emap/bridge";
 import { downloadFrom } from "./services/http";
 import { UsersPanel } from "./components/UsersPanel";
 import { SankeyChart } from "./components/SankeyChart";
@@ -219,6 +222,7 @@ export default function App() {
   );
 
   const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
+  const [newSystemIn, setNewSystemIn] = useState<string | null>(null);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
 
   const handleSelectTag = (tagId: string | null) => {
@@ -470,7 +474,7 @@ export default function App() {
           </div>
           <div className="space-y-2">
             <h2 className="text-sm font-black uppercase tracking-widest text-indigo-600">
-              Carregando Arquitetura de Redes
+              Carregando o portal
             </h2>
             <p className="text-xs text-slate-500 font-semibold leading-relaxed">
               Buscando mapas estruturais, diagramas relacionais e microserviços atualizados...
@@ -1271,27 +1275,6 @@ export default function App() {
                       {/* Left Panel: Advice & Metrics */}
                       <div className="space-y-6 lg:col-span-1">
                         {/* Parecer Card */}
-                        <div className="p-5 rounded-2xl border border-indigo-150 bg-gradient-to-br from-indigo-50/20 via-indigo-50/5 to-white shadow-sm space-y-3">
-                          <h4 className="text-[10px] font-black text-indigo-800 uppercase tracking-widest flex items-center gap-1.5">
-                            <Sparkles size={11} className="text-indigo-500 shrink-0" />
-                            Diretriz de Governança
-                          </h4>
-                          <p className="text-xs text-slate-650 leading-relaxed font-semibold">
-                            {(() => {
-                              const name = selectedTag.name.toUpperCase();
-                              if (name.includes("TO BE") || name.includes("TO-BE") || name.includes("FUTURO")) {
-                                return "Diretriz de Transição (TO BE): Estes sistemas representam nosso ecossistema-alvo padronizado. Novas demandas cross-domain devem ser construídas prioritariamente consumindo estas interfaces. Esforços de transição operacional devem pavimentar caminhos de saída dos legados em direção a esta malha estável.";
-                               } else if (name.includes("OBSOLET") || name.includes("LEGADO") || name.includes("PROP_SUB")) {
-                                return "Restrição Técnica Ativa (Legado ou Obsoleto): ATENÇÃO! Sistemas marcados como obsoletos possuem processo de descontinuação (Sunset/Retirement) planejado ou iminente. Integrações adicionais de dados a estes nós estão expressamente descontinuadas. Equipes de engenharia de software devem mitigar riscos migrando chamadas para as camadas homólogas futuras.";
-                               } else if (name.includes("AS IS") || name.includes("ATUAL") || name.includes("EM_ESTADO")) {
-                                return "Ambiente Operacional Corrente (As-Is): Representa o estado produtivo real da infraestrutura e integrações cross-domain. Serve como base estável do dia-a-dia da rede. Débitos técnicos identificados nesta camada devem ser incorporados no roadmap de arquitetura.";
-                               } else {
-                                return `Classificação Estrutural: Este rótulo identifica um subconjunto de fronteiras funcionais ou arranjos regulatórios em nossa malha de telecomunicações. Permite rastreamento ponta a ponta (E2E) dos recursos associados a este rótulo para fins de governança.`;
-                               }
-                            })()}
-                          </p>
-                        </div>
-
                         {/* KPI block */}
                         <div className="grid grid-cols-1 gap-3">
                           <div className="p-4 border border-slate-200 rounded-2xl bg-white shadow-sm flex items-center gap-4">
@@ -1469,6 +1452,8 @@ export default function App() {
                     }}
                     onAddGroup={addGroup}
                     onUpdateSettings={updateSettings}
+                    onOpenSystem={(id) => setSelectedToolId(id)}
+                    onAddSystem={(categoryId) => setNewSystemIn(categoryId)}
                   />
                 ) : (
                   <div className="max-w-[1400px] mx-auto space-y-6">
@@ -1951,6 +1936,8 @@ export default function App() {
               className="flex-1 h-full overflow-y-auto bg-slate-50 p-4 md:p-8"
             >
               <div className="max-w-5xl mx-auto">
+                {isAdmin() && <div className="mb-6"><NewArchitecturePanel /></div>}
+
                 {/* Diagrama legado (imagem / Mermaid), mantido para consulta */}
                 <details className="group mb-8">
                   <summary className="cursor-pointer list-none flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 px-1 mb-3">
@@ -2525,155 +2512,17 @@ export default function App() {
         </AnimatePresence>
       </div>
 
-      {/* Tool Detail Drawer (Right side) */}
-      <AnimatePresence>
-        {selectedToolId && selectedTool && (
-          <div className="fixed inset-0 z-50 flex justify-end">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
-              onClick={() => setSelectedToolId(null)}
-            />
-            <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col p-8 overflow-y-auto"
-            >
-              <div className="flex justify-between items-start mb-8">
-                <div className="flex items-center gap-4">
-                  <ToolIcon tool={selectedTool} size="lg" />
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-800">
-                      {selectedTool.name}
-                    </h3>
-                    <span className="text-[10px] font-bold border border-indigo-100 bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      {
-                        data.categories.find(
-                          (c) => c.id === selectedTool.categoryId,
-                        )?.title
-                      }
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedToolId(null)}
-                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all"
-                >
-                  <RotateCcw className="rotate-45" size={20} />
-                </button>
-              </div>
-
-              <div className="space-y-8">
-                <section>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block">
-                    Description
-                  </label>
-                  <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-lg border border-slate-100">
-                    {selectedTool.description}
-                  </p>
-                </section>
-
-                <section className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">
-                      Group
-                    </label>
-                    <p className="text-xs font-semibold text-slate-700">
-                      {
-                        data.groups.find(
-                          (g) =>
-                            g.id ===
-                            data.categories.find(
-                              (c) => c.id === selectedTool.categoryId,
-                            )?.groupId,
-                        )?.title
-                      }
-                    </p>
-                  </div>
-                  {selectedTool.website && (
-                    <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">
-                        Repository
-                      </label>
-                      <a
-                        href={selectedTool.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1"
-                      >
-                        <ExternalLink size={10} /> Visit Official Site
-                      </a>
-                    </div>
-                  )}
-                </section>
-
-                {/* Tags section for selected system */}
-                {selectedTool.tagIds && selectedTool.tagIds.length > 0 && (
-                  <section className="pt-6 border-t border-slate-100">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5 block">
-                      Status e Classificações (Tags)
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedTool.tagIds.map((tagId) => {
-                        const tag = data.tags.find((t) => t.id === tagId);
-                        if (!tag) return null;
-                        return (
-                          <button
-                            key={tag.id}
-                            onClick={() => {
-                              setSelectedToolId(null);
-                              setSelectedTagId(tag.id);
-                            }}
-                            className={cn(
-                              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] text-slate-650 font-bold uppercase border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 transition-all cursor-pointer shadow-sm hover:text-indigo-600 hover:border-indigo-200"
-                            )}
-                            title={`Análise arquitetônica de: ${tag.name}`}
-                          >
-                            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", tag.color || "bg-indigo-300")} />
-                            <span>{tag.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-
-                <div className="pt-8 border-t border-slate-100">
-                  {viewMode === "editor" && (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          setEditingItem(selectedTool);
-                          setShowToolModal("edit");
-                          setSelectedToolId(null);
-                        }}
-                        className="flex-1 py-1.5 bg-slate-900 text-white text-[9px] font-black rounded-lg flex items-center justify-center gap-2 hover:bg-slate-800 transition-all uppercase tracking-widest"
-                      >
-                        <Edit2 size={12} /> Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          deleteTool(selectedTool.id);
-                          setSelectedToolId(null);
-                        }}
-                        className="flex-1 py-1.5 border border-red-200 text-red-600 text-[9px] font-black rounded-lg hover:bg-red-50 transition-all uppercase tracking-widest"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-
+      {/* Ficha do sistema (RF-120 a RF-122): mapa, busca e visões abrem a mesma ficha */}
+      <SystemDrawer
+        data={data}
+        target={newSystemIn ? { newIn: newSystemIn } : selectedToolId ? { toolId: selectedToolId } : null}
+        canEdit={isAuthenticated}
+        onClose={() => { setSelectedToolId(null); setNewSystemIn(null); }}
+        onCreate={(tool) => addTool({ ...tool, tagIds: tool.tagIds || [] })}
+        onUpdate={updateTool}
+        onDelete={deleteTool}
+        onLocate={(categoryId) => { setSelectedToolId(null); setViewMode("e2e"); setTimeout(() => e2eBridge.go(categoryId), 60); }}
+      />
 
       {/* Modals & AI Loading Overlay handled in child components here for brevity or inline */}
       <AnimatePresence>
@@ -3362,6 +3211,23 @@ export default function App() {
                         placeholder="e.g. Homologado, Em Produção, WIP, etc."
                       />
                     </div>
+                    {([
+                      ["environmentLabel", "Etiqueta do ambiente", "Ex.: Ambiente de produção", false],
+                      ["teamName", "Equipe (rodapé)", "Ex.: Equipe de Arquitetura", false],
+                      ["guidelines", "Diretrizes de leitura (card da página inicial)", "Como ler o mapa, regras de governança… (vazio oculta o card)", true],
+                      ["contactInfo", "Contato e governança (card da página inicial)", "Quem procurar, e-mails, canais… (vazio oculta o card)", true],
+                    ] as const).map(([key, title, ph, multi]) => (
+                      <div key={key}>
+                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5 px-0.5">{title}</label>
+                        {multi ? (
+                          <textarea className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none transition-all min-h-[80px]"
+                            value={editingItem[key] || ""} placeholder={ph} onChange={(e) => setEditingItem({ ...editingItem, [key]: e.target.value })} />
+                        ) : (
+                          <input className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                            value={editingItem[key] || ""} placeholder={ph} onChange={(e) => setEditingItem({ ...editingItem, [key]: e.target.value })} />
+                        )}
+                      </div>
+                    ))}
                     <div>
                       <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1.5 px-0.5">
                         E2E Architecture Diagram (Mermaid code)
@@ -3550,7 +3416,7 @@ export default function App() {
       <footer className="py-2.5 sm:h-8 sm:py-0 bg-slate-900 text-slate-500 text-[8px] sm:text-[9px] font-bold flex items-center justify-center px-4 sm:px-6 shrink-0 uppercase tracking-widest z-20 text-center transition-all">
         <div>
           <span>
-            Desenvolvido por: <strong className="text-indigo-400 font-extrabold">Equipe de Arquitetura Cross Domain</strong>
+            Desenvolvido por: <strong className="text-indigo-400 font-extrabold">{data.settings.teamName || "Equipe de Arquitetura"}</strong>
           </span>
         </div>
       </footer>

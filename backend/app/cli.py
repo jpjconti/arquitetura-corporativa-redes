@@ -6,9 +6,9 @@
     python -m app.cli import-firestore            # lê direto do Firestore antigo
     python -m app.cli export-json backup.json
     python -m app.cli check-encoding
-    python -m app.cli export-code arquitetura.acd.yaml [--images]
-    python -m app.cli import-code arquitetura.acd.yaml
-    python -m app.cli export-csv camadas.csv [--scope e2e]
+    python -m app.cli export-csv arquitetura.csv
+    python -m app.cli import-csv planilha.csv
+    python -m app.cli template modelo.csv
 """
 
 from __future__ import annotations

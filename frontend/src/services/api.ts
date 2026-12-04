@@ -113,3 +113,6 @@ export const createUser = (u: { username: string; name: string; password: string
   api<UserRow>("/api/users", { method: "POST", json: u });
 export const updateUser = (id: number, patch: Partial<{ name: string; role: string; is_active: boolean; password: string }>) =>
   api<UserRow>(`/api/users/${id}`, { method: "PATCH", json: patch });
+
+/* --- Nova arquitetura (RF-130, admin) ------------------------------------------------------- */
+export const resetArchitecture = () => api<{ ok: boolean }>("/api/admin/reset", { method: "POST", json: { confirm: "APAGAR TUDO" } });

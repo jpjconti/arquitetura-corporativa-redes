@@ -20,7 +20,7 @@ from .config import get_settings
 log = logging.getLogger(__name__)
 
 SYSTEM_INSTRUCTION = (
-    "Você é o arquiteto principal do Portal de Arquitetura Cross Domain.\n"
+    "Você é o arquiteto principal deste portal de arquitetura.\n"
     "Responda dúvidas de desenvolvedores, gerentes de produto e diretores de engenharia "
     "com base EXCLUSIVAMENTE nos dados do contexto abaixo.\n\n"
     "Diretrizes:\n"
@@ -51,7 +51,8 @@ def build_context(query: str, data: dict[str, Any], limit_tools: int = 40) -> st
     for tool in data.get("tools", []):
         cat = cats.get(tool.get("categoryId"), {})
         grp = groups.get(cat.get("groupId"), {})
-        blob = " ".join([tool.get("name", ""), tool.get("description", ""), cat.get("title", ""), grp.get("title", "")])
+        blob = " ".join([tool.get("name", ""), tool.get("description", ""), tool.get("purpose") or "", tool.get("vendor") or "",
+                         tool.get("owner") or "", cat.get("title", ""), grp.get("title", "")])
         ranked.append((score(blob), tool, cat, grp))
     ranked.sort(key=lambda r: -r[0])
     hits = [r for r in ranked if r[0] > 0][:limit_tools] or ranked[:8]
@@ -69,6 +70,11 @@ def build_context(query: str, data: dict[str, Any], limit_tools: int = 40) -> st
         kb.append(f"• {tool['name']} | camada: {grp.get('title', '?')} | categoria: {cat.get('title', '?')}")
         if tool.get("description"):
             kb.append(f"  descrição: {tool['description']}")
+        for key, label in (("purpose", "para que serve"), ("usage", "como é usado"), ("accessUrl", "acesso"),
+                           ("accessInstructions", "como acessar"), ("owner", "responsável"), ("contact", "contato"),
+                           ("lifecycle", "ciclo de vida"), ("vendor", "fornecedor")):
+            if tool.get(key):
+                kb.append(f"  {label}: {tool[key]}")
         if names:
             kb.append(f"  tags: {', '.join(names)}")
     if ucs:
