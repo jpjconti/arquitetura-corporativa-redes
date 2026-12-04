@@ -133,11 +133,15 @@ Validação: capturas lado a lado (atual × v2) nos níveis 0, 1 e 2 antes de pu
 
 ## Resultado da execução
 
-- Planilha v2 de produção (`planilha-v2.csv`): 14 camadas (12 + External Domains + barramento Data
-  Source & Consumers), 147 componentes (122 do cadastro + 25 caixas que só existiam no desenho),
-  175 sistemas, 4 tags (Fixo, Móvel, Core, Transporte); sem sobreposições.
-- 7 categorias de controladores (FIXED/RAN/CORE CONTROLLER, SDTN, SDN IP, SDN OPT, CLOUD CONNECTORS)
-  passaram de Automated Network Provisioning para Automated Resource, onde são desenhadas.
-- Edge & Closed Loop passou a ser um bloco dentro de Automated Service Provisioning (antes era
-  desenhado fora da camada). SECURITY TESTING passou a aparecer no mapa.
-- Service Provisioning e Network Provisioning ganharam uma linha de altura (mais caixas).
+**Correção v2.1 (04/12/2026):** a primeira conversão aproximou o desenho por uma grade de 24 colunas e
+alterou camadas e caixas (dividiu caixas, moveu 7 controladores, criou 2 camadas e 25 componentes). O
+time esclareceu que o desenho **não pode mudar**. A conversão foi refeita com **linhas de mapa**
+(desenho exato, RF-140):
+
+- cadastro igual ao de 03/12: 12 camadas, 122 componentes, 175 sistemas; tags Fixo, Móvel, Core e
+  Transporte;
+- 160 elementos de desenho: as 158 caixas e molduras do mapa original com as mesmas posições, grades
+  e ligações, 1 espaço vazio e a caixa nova SECURITY TESTING (pedido do time);
+- caixas com várias categorias continuam juntas; controladores continuam cadastrados em Network
+  Provisioning e desenhados em Automated Resource;
+- conferido por captura nos níveis 0, 1 e 2 contra o mapa da v1.1.

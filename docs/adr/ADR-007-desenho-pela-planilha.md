@@ -32,3 +32,13 @@ a chave `portal:`, as versões do modelo e as relações deixam a interface. Det
 - D5: ciclo de vida com lista fixa.
 - Ajuste na execução: grade de **24** colunas (12 não reproduzia as camadas estreitas do desenho
   atual); bloco guardado como coluna do componente (`block`, `block_cols`), sem tabela própria.
+
+## Correção (04/12/2026, v2.1)
+
+A primeira execução aproximou o desenho original pela grade de 24 colunas e, para isso, dividiu caixas,
+moveu 7 categorias de camada e criou camadas e componentes. O time esclareceu que **camadas,
+componentes e sua distribuição no desenho não podem mudar nem ser agrupados**. Decisão: a planilha
+ganha **linhas de mapa** (desenho exato, RF-140), com a posição de cada caixa do desenho original e os
+componentes que ela mostra; o desenho automático continua para arquiteturas novas. D2 passa a valer
+assim: caixa com várias categorias continua uma caixa só, como no original.
+

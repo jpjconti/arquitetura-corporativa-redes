@@ -47,7 +47,7 @@
 .e2e-svg[data-lod=overview] .zone.top .os { fill: #cbd5e1; }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
 .e2e-svg[data-lod=overview] .bt { display: none; }
-.e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap { display: none; }
+.e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
 .e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #e8ecff; stroke: #c7d2fe; }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }

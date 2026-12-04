@@ -31,6 +31,13 @@ desenho que nasce do cadastro (a planilha) e serve para qualquer arquitetura.
 - **Link direto**: `#id` na URL (id da camada ou do componente) abre o mapa focado.
 - **Portal vazio**: o mapa explica como fazer a primeira carga (FT-18).
 
+### Desenho exato (v2.1, RF-140)
+
+Se a planilha traz linhas de mapa, o mapa usa exatamente esse desenho: posições no canvas, grades,
+blocos, espaços vazios e caixas que mostram um ou vários componentes de qualquer camada. É o modo da
+arquitetura Cross Domain, que reproduz o mapa original sem nenhuma mudança de distribuição. Sem
+linhas de mapa, vale o desenho automático descrito acima. Detalhes em `docs/05-arquitetura-como-codigo.md` (3a).
+
 ## Onde está no código
 | Camada | Arquivos |
 |--------|----------|

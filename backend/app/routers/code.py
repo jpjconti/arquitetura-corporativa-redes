@@ -62,7 +62,8 @@ def preview(text: str = Body(..., media_type="text/plain"), _: User = Depends(re
             db: Session = Depends(get_db)):
     data, report = _load(text, db)
     return {"layers": len(data["groups"]), "components": len(data["categories"]),
-            "systems": len(data["tools"]), "tags": len(data["tags"]), "report": report}
+            "systems": len(data["tools"]), "tags": len(data["tags"]),
+            "mapElements": len(data.get("mapElements") or []), "report": report}
 
 
 @router.post("/import/csv")
@@ -101,7 +102,7 @@ def reset_architecture(body: dict = Body(...), user: User = Depends(require_admi
     if (body or {}).get("confirm") != RESET_PHRASE:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f'Para confirmar, envie "confirm": "{RESET_PHRASE}".')
     report = sync(db, {"settings": {"projectName": "Nova arquitetura"}, "groups": [], "categories": [], "tools": [],
-                       "tags": [], "useCases": []})
+                       "tags": [], "useCases": [], "mapElements": []})
     db.execute(delete(Asset))
     db.add(AuditLog(user_id=user.id, action="architecture.reset", detail=report["counts"]))
     db.commit()

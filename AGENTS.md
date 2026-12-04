@@ -81,6 +81,9 @@ index.py, vercel.json, .python-version, .vercelignore   deploy na Vercel (docs/0
    grade da página (24 colunas × linhas de 40 px, campos `gridRow/gridCol/gridW/gridH`; sem
    posição → empilhadas), molduras por `zone`, estilos `layer/external/bar`, blocos
    (`category.block`) e uma caixa por componente com os próprios sistemas. Sem relações.
+   **Desenho exato** (RF-140): se `mapElements` vier preenchido (linhas de mapa da planilha,
+   tabela `map_elements`), `exactTree` usa essa árvore com posições fixas; a Cross Domain usa este
+   modo e **o desenho dela não pode mudar** sem pedido explícito do time.
    Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. **Macro camadas** navega
    via `bridge.ts`. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
 4. **Ficha e edição**: clique num sistema → `SystemDrawer` (também pela busca e pelas visões).

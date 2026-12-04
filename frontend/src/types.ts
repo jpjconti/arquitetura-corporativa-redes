@@ -98,6 +98,22 @@ export interface LandscapeSettings {
   ragEnabled?: boolean;
 }
 
+/** Elemento do desenho exato do mapa (RF-140). Com `at`, posição exata no canvas; sem, flui na grade do pai. */
+export type MapElementKind = 'zone' | 'layer' | 'block' | 'box' | 'actor' | 'spacer';
+export interface MapElement {
+  id: string;
+  parentId?: string;
+  kind: MapElementKind;
+  name: string;
+  description?: string;
+  at?: [number, number, number, number];
+  cols?: number;
+  span?: number;
+  rows?: number;
+  /** categorias (componentes do cadastro) cujos sistemas aparecem na caixa */
+  categoryIds?: string[];
+}
+
 export interface LandscapeData {
   settings: LandscapeSettings;
   groups: Group[];
@@ -105,6 +121,8 @@ export interface LandscapeData {
   tools: Tool[];
   tags: Tag[];
   useCases?: UseCase[];
+  /** desenho exato; vazio = desenho automático a partir das camadas */
+  mapElements?: MapElement[];
 }
 
 export type ExportFormat = 'json' | 'csv' | 'text';

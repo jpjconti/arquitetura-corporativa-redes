@@ -35,6 +35,8 @@ Campos novos do `LandscapeData` na v2: `groups[]` — `zone`, `style` (`layer`/`
 `gridRow`, `gridCol`, `gridW`, `gridH`, `innerCols`; `categories[]` — `block`, `blockCols`, `spanW`, `spanH`;
 `tools[]` — `purpose`, `usage`, `accessUrl`, `accessInstructions`, `owner`, `contact`, `lifecycle`
 (`in_use`/`deploying`/`planned`/`retiring`/`retired`), `docsLinks[]`, `vendor`; `settings` — `environmentLabel`,
-`teamName`, `guidelines`, `contactInfo`.
+`teamName`, `guidelines`, `contactInfo`. Na v2.1: `mapElements[]` — `id`, `parentId`, `kind`, `name`,
+`description`, `at` (`[x,y,w,h]`), `cols`, `span`, `rows`, `categoryIds[]`. Um `PUT` sem a chave
+`mapElements` mantém o desenho (só tira dele categorias excluídas).
 
 Erros seguem `{"detail": "mensagem"}` ou `{"detail": {"message": "...", "revision": N}}` (409).

@@ -86,6 +86,30 @@ Dicas: comece sem colunas de layout (o portal empilha as camadas); depois ajuste
 Height` só das camadas que quer lado a lado. O exemplo [`examples/arquitetura-exemplo.csv`](../examples/arquitetura-exemplo.csv)
 usa todos os recursos.
 
+## 3a. Desenho exato (linhas de mapa)
+
+Quando o desenho precisa ficar **idêntico** a um desenho existente (caso da arquitetura Cross Domain),
+a planilha traz **linhas de mapa**: linhas com `Map ID` preenchido e sem Group/Category. Basta uma
+linha de mapa para o portal usar o desenho exato no lugar do automático (seção 3); as colunas de layout
+de camada passam a ser ignoradas. As linhas de mapa não criam camadas nem componentes.
+
+| Coluna | Conteúdo |
+|--------|----------|
+| Map ID | id único do elemento (usado no link direto `#id`) |
+| Map Parent | Map ID do elemento que o contém (vazio = raiz) |
+| Map Kind | `zone` (moldura), `layer` (camada), `block` (bloco), `box` (caixa), `actor` (caixa externa), `spacer` (espaço vazio); aceita zona, camada, bloco, caixa, ator, espaco |
+| Map Name, Map Description | texto da caixa e dica |
+| Map X, Map Y, Map Width, Map Height | posição exata no canvas (px); obrigatória nos elementos da raiz |
+| Map Columns | colunas da grade em que os filhos sem posição fluem |
+| Map Span, Map Rows | colunas e linhas que a caixa ocupa na grade do pai |
+| Map Components | componentes cujos sistemas a caixa mostra, separados por ` \| `: nome, `Camada / Componente` ou Component ID |
+
+Uma caixa pode mostrar componentes de **qualquer camada** e de **vários componentes** (ex.: a caixa
+"Fixed Controller MCP Domain", desenhada em Automated Resource, mostra FIXED CONTROLLER, cadastrado em
+Automated Network Provisioning, e CONTROLLER/MCP DOMAIN FIXED). Componentes sem caixa ficam fora do
+mapa (aviso na prévia) e continuam nas visões por camada. Adicionar um sistema pelo mapa grava no
+primeiro componente da caixa (dá para escolher outro na ficha).
+
 ## 4. Importação
 
 **Planilha → Importar planilha** (editor/admin) ou `python -m app.cli import-csv arquivo.csv`:
@@ -95,6 +119,7 @@ usa todos os recursos.
 - acentos quebrados (`�`, de exportações antigas) são restaurados palavra a palavra (vocabulário da
   própria planilha → dicionário de português → tabela manual);
 - sistema repetido no mesmo componente fica uma vez (a primeira linha);
+- as linhas de mapa substituem o desenho exato (sem linhas de mapa, o desenho volta a ser automático);
 - a prévia mostra contagens, o que será substituído, acentos restaurados, repetidos, colunas
   ignoradas e avisos.
 

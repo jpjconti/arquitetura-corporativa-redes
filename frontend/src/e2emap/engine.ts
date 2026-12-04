@@ -18,7 +18,7 @@
  *   Em "auto" o nível segue o zoom.
  */
 
-import type { Group, LandscapeData } from "../types";
+import type { Group, LandscapeData, MapElement } from "../types";
 
 export type Kind = "root" | "zone" | "layer" | "block" | "capability" | "actor";
 export type LevelMode = "auto" | 0 | 1 | 2;
@@ -31,7 +31,7 @@ export interface MapNode {
   children?: MapNode[]; parent: MapNode | null; depth: number; box?: Box;
   systems: Sys[]; vertical?: boolean; spine?: boolean;
   /** camada no estilo "barra" (título girado à esquerda) ou "externo" (caixas escuras) */
-  bar?: boolean; ext?: boolean; groupId?: string; categoryId?: string;
+  bar?: boolean; ext?: boolean; groupId?: string; categoryId?: string; categoryIds?: string[];
   chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys }[] } | null;
   stats: { caps: number; sys: number; gaps: number };
   el?: SVGGElement; _o?: boolean;
@@ -129,6 +129,7 @@ export function buildModel(data: LandscapeData, title = "Arquitetura"): Model {
     const tags = (t.tagIds || []).map((id) => tagName.get(id)).filter(Boolean) as string[];
     (sys.get(t.categoryId) || sys.set(t.categoryId, []).get(t.categoryId)!).push({ name: t.name.trim(), tags, tagIds: t.tagIds || [], toolId: t.id });
   }
+  if (data.mapElements?.length) return finish(exactTree(data.mapElements, sys, title), title, true);
 
   // 1) cada camada vira um nó com a sua grade interna e uma altura natural (se gridH não vier)
   type Placed = { g: Group; node: MapNode; row: number; col: number; w: number; h: number };
@@ -194,18 +195,59 @@ export function buildModel(data: LandscapeData, title = "Arquitetura"): Model {
   }
   const height = Math.max(400, y + GRID.margin);
   root.box = { x: 0, y: 0, w: GRID.width, h: height };
+  return finish(root, title, false);
+}
 
+/**
+ * Desenho exato (RF-140): a árvore de elementos da planilha, com as mesmas regras de posição do
+ * desenho original (`at` no canvas, ou grade `cols` do pai com `span`/`rows`). Nada é recalculado.
+ */
+function exactTree(els: MapElement[], sys: Map<string, Sys[]>, title: string): MapNode {
+  const root = blank({ id: "e2e", name: title, kind: "root", children: [], depth: 0 });
+  const nodes = new Map<string, MapNode>();
+  for (const e of els) {
+    const kind = e.kind === "box" ? "capability" : e.kind === "spacer" ? "capability" : e.kind;
+    const seen = new Set<string>(), systems: Sys[] = [];
+    (e.categoryIds || []).forEach((c) => (sys.get(c) || []).forEach((s) => { if (!seen.has(s.toolId)) { seen.add(s.toolId); systems.push(s); } }));
+    nodes.set(e.id, blank({
+      id: e.id, name: e.name || e.id, desc: e.description, kind: kind as Kind, at: e.at ? [...e.at] : undefined,
+      grid: e.cols ? { cols: e.cols } : undefined, span: e.span, rows: e.rows, spacer: e.kind === "spacer",
+      children: e.kind === "box" || e.kind === "actor" || e.kind === "spacer" ? undefined : [],
+      systems, categoryIds: e.categoryIds, categoryId: e.categoryIds?.[0],
+    }));
+  }
+  for (const e of els) {
+    const n = nodes.get(e.id)!, p = e.parentId ? nodes.get(e.parentId) : undefined;
+    ((p && p.children) || root.children!).push(n);
+  }
+  // canvas: até a borda mais distante, com a mesma margem do elemento mais à esquerda
+  const top = root.children!.filter((n) => n.at);
+  const m = Math.max(0, Math.min(...top.map((n) => n.at![0]), 12));
+  const w = Math.max(...top.map((n) => n.at![0] + n.at![2]), 400) + m;
+  const h = Math.max(...top.map((n) => n.at![1] + n.at![3]), 300) + m;
+  root.box = { x: 0, y: 0, w, h };
+  return root;
+}
+
+function finish(root: MapNode, title: string, exact: boolean): Model {
   // 5) índices, layout interno e estatísticas
   const byId = new Map<string, MapNode>([["e2e", root]]), list: MapNode[] = [], caps: MapNode[] = [];
   const walk = (n: MapNode, parent: MapNode, depth: number) => {
     n.parent = parent; n.depth = depth;
+    if (n.spacer) return; // espaço vazio: ocupa células da grade, não é desenhado
     byId.set(n.id, n); list.push(n);
     (n.children || []).forEach((c) => walk(c, n, depth + 1));
     if (n.kind === "capability" || n.kind === "actor") caps.push(n);
   };
   root.children!.forEach((c) => walk(c, root, 1));
   layout(root);
-  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.chip = chipLayout(c); });
+  // elementos sem posição (pai sem "at" nem grade) ficam fora do desenho
+  const drawn = (n: MapNode) => !!n.box;
+  for (let i = list.length - 1; i >= 0; i--) if (!drawn(list[i])) { byId.delete(list[i].id); list.splice(i, 1); }
+  for (let i = caps.length - 1; i >= 0; i--) if (!drawn(caps[i])) caps.splice(i, 1);
+  const prune = (n: MapNode) => { if (n.children) { n.children = n.children.filter((c) => c.spacer || drawn(c)); n.children.forEach(prune); } };
+  prune(root);
+  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at; c.chip = chipLayout(c); });
   [root, ...list].forEach((n) => {
     const cs = subtree(n).filter((x) => x.kind === "capability" || x.kind === "actor");
     const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.toolId)));
@@ -324,7 +366,8 @@ function drawNode(n: MapNode) {
   const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? 3 : n.kind === "block" ? 4 : 8;
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
-    const top = !!n.ext; // camada no estilo "externo": cartão escuro com caixas
+    // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
+    const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.at));
     return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 14}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
   }
   if (n.kind === "layer" && n.bar) {

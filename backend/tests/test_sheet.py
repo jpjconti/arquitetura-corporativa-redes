@@ -128,3 +128,56 @@ def test_backup_and_reset_new_architecture(admin):
     data = admin.get("/api/landscape").json()
     assert data["groups"] == [] and data["tools"] == [] and data["settings"]["projectName"] == "Nova arquitetura"
     assert admin.get("/api/auth/me").status_code == 200  # usuários continuam
+
+
+EXACT = (
+    "Group,Category,Tool Name,Component ID,Map ID,Map Parent,Map Kind,Map Name,Map X,Map Y,Map Width,Map Height,"
+    "Map Columns,Map Span,Map Rows,Map Components\n"
+    "PROVISIONING,FIXED CONTROLLER,NCE,c_fc,,,,,,,,,,,,\n"
+    "PROVISIONING,ORDER,OMS,c_or,,,,,,,,,,,,\n"
+    "RESOURCE,EMS DOMAIN FIXED,U2020,c_ems,,,,,,,,,,,,\n"
+    "RESOURCE,EMS DOMAIN RAN,,c_ems2,,,,,,,,,,,,\n"
+    ",,,,ext,,zona,External Domains,560,16,560,72,7,,,\n"
+    ",,,,bss,ext,ator,BSS,,,,,,,,\n"
+    ",,,,res,,layer,Automated Resource,24,796,1036,296,5,,,\n"
+    ",,,,dom-fixed,res,block,Autonomous Domain Fixed,,,,,,,,\n"
+    ",,,,fixed-ctl,dom-fixed,box,Fixed Controller,,,,,,,2,FIXED CONTROLLER | resource / ems domain fixed\n"
+    ",,,,gap,res,spacer,,,,,,,2,,\n"
+    ",,,,ghost,nao-existe,box,Sem pai,,,,,,,,FANTASMA\n"
+)
+
+
+def test_exact_map_rows_keep_drawing_and_link_components_across_layers():
+    data, report = sheet.parse(EXACT)
+    assert [g["title"] for g in data["groups"]] == ["PROVISIONING", "RESOURCE"]  # linhas do mapa não criam camadas
+    assert len(data["categories"]) == 4
+    els = {e["id"]: e for e in data["mapElements"]}
+    assert list(els) == ["ext", "bss", "res", "dom-fixed", "fixed-ctl", "gap", "ghost"]
+    assert els["ext"] == {"id": "ext", "kind": "zone", "name": "External Domains", "at": [560, 16, 560, 72], "cols": 7}
+    assert els["bss"]["kind"] == "actor" and els["bss"]["parentId"] == "ext"
+    # caixa no desenho de Resource mostrando uma categoria de Provisioning (como no desenho original)
+    assert els["fixed-ctl"]["categoryIds"] == ["c_fc", "c_ems"] and els["fixed-ctl"]["rows"] == 2
+    assert els["gap"]["kind"] == "spacer" and els["gap"]["span"] == 2
+    w = " ".join(report["warnings"])
+    assert "FANTASMA" in w and "nao-existe" in w and "sem caixa" in w
+
+
+def test_exact_map_roundtrip_and_persistence(editor):
+    r = editor.post("/api/import/csv", content=EXACT.encode(), headers=HDR)
+    assert r.status_code == 200, r.text
+    data = editor.get("/api/landscape").json()
+    els = {e["id"]: e for e in data["mapElements"]}
+    assert els["fixed-ctl"]["categoryIds"] == ["c_fc", "c_ems"]
+    assert "parentId" not in els["ghost"]  # pai inexistente vai para a raiz
+    exported = editor.get("/api/export/csv").content.decode("utf-8-sig")
+    assert "FIXED CONTROLLER | EMS DOMAIN FIXED" in exported
+    again, _ = sheet.parse(exported)
+    assert [(e["id"], e.get("categoryIds")) for e in again["mapElements"]] == \
+           [(e["id"], e.get("categoryIds")) for e in data["mapElements"]]
+    # PUT sem a chave mantém o desenho; excluir a categoria tira da caixa
+    data.pop("mapElements")
+    data["tools"] = [t for t in data["tools"] if t["categoryId"] != "c_ems"]
+    data["categories"] = [c for c in data["categories"] if c["id"] != "c_ems"]
+    assert editor.put(f"/api/landscape?baseRevision={data['revision']}", json=data).status_code == 200
+    after = {e["id"]: e for e in editor.get("/api/landscape").json()["mapElements"]}
+    assert len(after) == 7 and after["fixed-ctl"]["categoryIds"] == ["c_fc"]

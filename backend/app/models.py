@@ -150,6 +150,29 @@ class Tool(TimestampMixin, Base):
     vendor: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
+class MapElement(Base):
+    """Elemento do desenho exato do mapa (RF-140): zona, camada, bloco, caixa, ator ou espaço.
+
+    O desenho é uma árvore (`parent_id`); a ordem entre irmãos é `position`. Elementos com `at`
+    ficam na posição exata do canvas; os demais fluem na grade (`cols`) do pai, ocupando
+    `span` colunas e `rows` linhas. Uma caixa mostra os sistemas das categorias em `category_ids`.
+    """
+
+    __tablename__ = "map_elements"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(16), default="box")
+    name: Mapped[str] = mapped_column(String(255), default="")
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    at: Mapped[list | None] = mapped_column(JsonType, nullable=True)
+    cols: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    span: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rows: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    category_ids: Mapped[list | None] = mapped_column(JsonType, nullable=True)
+
+
 class ToolTag(Base):
     __tablename__ = "tool_tags"
 

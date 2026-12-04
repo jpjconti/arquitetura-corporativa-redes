@@ -68,7 +68,22 @@ COLUMNS: list[tuple[str, str, tuple[str, ...]]] = [
     ("layer_id", "Layer ID", ()),
     ("comp_id", "Component ID", ()),
     ("sys_id", "System ID", ()),
+    # Desenho exato do mapa (RF-140): linhas com Map ID descrevem o desenho, não o cadastro
+    ("map_id", "Map ID", ("ID no mapa",)),
+    ("map_parent", "Map Parent", ("Pai no mapa",)),
+    ("map_kind", "Map Kind", ("Tipo no mapa",)),
+    ("map_name", "Map Name", ("Nome no mapa",)),
+    ("map_desc", "Map Description", ("Descrição no mapa",)),
+    ("map_x", "Map X", ()),
+    ("map_y", "Map Y", ()),
+    ("map_w", "Map Width", ("Largura no mapa",)),
+    ("map_h", "Map Height", ("Altura no mapa",)),
+    ("map_cols", "Map Columns", ("Colunas no mapa",)),
+    ("map_span", "Map Span", ("Colunas ocupadas",)),
+    ("map_rows", "Map Rows", ("Linhas ocupadas",)),
+    ("map_comps", "Map Components", ("Componentes no mapa",)),
 ]
+MAP_FIELDS = [f for f, _, _ in COLUMNS if f.startswith("map_")]
 IGNORED = {"e2e boxes"}  # colunas de exportações antigas, sem efeito
 
 
@@ -87,6 +102,20 @@ def norm_style(v: Any) -> str | None:
     k = _key(str(v or ""))
     for code, label in STYLES.items():
         if k in (code, _key(label)):
+            return code
+    return None
+
+
+MAP_KINDS = {  # código -> sinônimos aceitos
+    "zone": ("zona", "moldura"), "layer": ("camada",), "block": ("bloco",),
+    "box": ("caixa", "componente", "capability"), "actor": ("ator", "externo"), "spacer": ("espaco", "vazio"),
+}
+
+
+def norm_map_kind(v: Any) -> str | None:
+    k = _key(str(v or ""))
+    for code, alts in MAP_KINDS.items():
+        if k == code or k in alts:
             return code
     return None
 
@@ -230,11 +259,16 @@ def parse(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
     duplicates: list[dict[str, Any]] = []
     warnings: list[str] = []
 
+    map_rows: list[tuple[int, dict[str, str]]] = []
+
     def setfirst(d: dict[str, Any], key: str, value: Any) -> None:
         if value not in (None, "") and d.get(key) in (None, ""):
             d[key] = value
 
     for line, r in body:
+        if get(r, "map_id"):
+            map_rows.append((line, {f: get(r, f) for f in MAP_FIELDS}))
+            continue
         gname, cname = get(r, "group"), get(r, "cat")
         if not gname or not cname:
             warnings.append(f"Linha {line}: sem Group ou Category, ignorada.")
@@ -319,8 +353,9 @@ def parse(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
             t["id"] = _new_id("t_")
         used.add(t["id"])
 
+    elements = _map_elements(map_rows, list(cats.values()), list(groups.values()), warnings)
     data = {"groups": list(groups.values()), "categories": list(cats.values()), "tools": tools,
-            "tags": tags, "useCases": []}
+            "tags": tags, "useCases": [], "mapElements": elements}
     report = {
         "format": "csv", "rows": len(body),
         "accentsFixed": dict(sorted(fix.fixed.items(), key=lambda kv: kv[0].lower())),
@@ -329,6 +364,77 @@ def parse(text: str) -> tuple[dict[str, Any], dict[str, Any]]:
         "warnings": warnings + overlap_warnings(data["groups"]),
     }
     return data, report
+
+
+def _num(v: str) -> float | None:
+    try:
+        n = float(str(v).replace(",", ".").strip())
+    except ValueError:
+        return None
+    return int(n) if n.is_integer() else n
+
+
+def _map_elements(map_rows: list[tuple[int, dict[str, str]]], cats: list[dict[str, Any]],
+                  groups: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]]:
+    """Linhas com Map ID → `mapElements`. Componentes por Component ID, "Camada / Componente" ou nome."""
+    by_id = {c["id"]: c for c in cats}
+    gtitle = {g["id"]: g["title"] for g in groups}
+    by_name: dict[str, list[str]] = {}
+    by_path: dict[str, str] = {}
+    for c in cats:
+        by_name.setdefault(_key(c["title"]), []).append(c["id"])
+        by_path[_key(f"{gtitle.get(c['groupId'], '')} / {c['title']}")] = c["id"]
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for line, m in map_rows:
+        eid = m["map_id"]
+        if eid in seen:
+            warnings.append(f"Linha {line}: Map ID \"{eid}\" repetido, ignorado.")
+            continue
+        seen.add(eid)
+        kind = norm_map_kind(m["map_kind"]) or "box"
+        if m["map_kind"] and not norm_map_kind(m["map_kind"]):
+            warnings.append(f"Linha {line}: Map Kind \"{m['map_kind']}\" desconhecido; use "
+                            "zone, layer, block, box, actor ou spacer.")
+        coords = [_num(m[k]) for k in ("map_x", "map_y", "map_w", "map_h")]
+        at = coords if all(v is not None for v in coords) else None
+        if any(v is not None for v in coords) and at is None:
+            warnings.append(f"Linha {line}: \"{eid}\" precisa de Map X, Map Y, Map Width e Map Height juntos.")
+        if not m["map_parent"] and at is None:
+            warnings.append(f"Linha {line}: \"{eid}\" está na raiz do mapa sem posição (Map X/Y/Width/Height).")
+        refs: list[str] = []
+        for ref in (x.strip() for x in re.split(r"\s*\|\s*", m["map_comps"]) if x.strip()):
+            if ref in by_id:
+                refs.append(ref)
+                continue
+            hit = by_path.get(_key(ref))
+            names = by_name.get(_key(ref), [])
+            if hit:
+                refs.append(hit)
+            elif len(names) == 1:
+                refs.append(names[0])
+            elif names:
+                refs.append(names[0])
+                warnings.append(f"Linha {line}: componente \"{ref}\" existe em mais de uma camada; "
+                                "use \"Camada / Componente\" ou o Component ID.")
+            else:
+                warnings.append(f"Linha {line}: componente \"{ref}\" não existe no cadastro.")
+        el = {"id": eid, "parentId": m["map_parent"] or None, "kind": kind, "name": m["map_name"] or eid,
+              "description": m["map_desc"] or None, "at": at, "cols": _int(m["map_cols"]),
+              "span": _int(m["map_span"]), "rows": _int(m["map_rows"]),
+              "categoryIds": list(dict.fromkeys(refs)) or None}
+        out.append({k: v for k, v in el.items() if v is not None})
+    ids = {e["id"] for e in out}
+    for e in out:
+        if e.get("parentId") and e["parentId"] not in ids:
+            warnings.append(f"Map ID \"{e['id']}\": pai \"{e['parentId']}\" não existe; fica na raiz.")
+    if out:
+        drawn = {c for e in out for c in e.get("categoryIds", [])}
+        missing = [c["title"] for c in cats if c["id"] not in drawn]
+        if missing:
+            warnings.append(f"{len(missing)} componente(s) sem caixa no desenho exato: " + ", ".join(missing[:10])
+                            + ("…" if len(missing) > 10 else ""))
+    return out
 
 
 def overlap_warnings(groups: list[dict[str, Any]]) -> list[str]:
@@ -385,6 +491,20 @@ def export(data: dict[str, Any]) -> str:
                       "website": t.get("website"),
                       "tags": ", ".join(tag_name.get(x, x) for x in t.get("tagIds", [])), "sys_id": t["id"]}
                 w.writerow([s(tv.get(f)) for f, _, _ in COLUMNS])
+    cats = data.get("categories", [])
+    gtitle = {g["id"]: g["title"] for g in data.get("groups", [])}
+    count: dict[str, int] = {}
+    for c in cats:
+        count[_key(c["title"])] = count.get(_key(c["title"]), 0) + 1
+    cat_ref = {c["id"]: c["title"] if count[_key(c["title"])] == 1 else f"{gtitle.get(c['groupId'], '')} / {c['title']}"
+               for c in cats}
+    for e in data.get("mapElements", []) or []:
+        at = e.get("at") or [None] * 4
+        mv = {"map_id": e["id"], "map_parent": e.get("parentId"), "map_kind": e.get("kind"), "map_name": e.get("name"),
+              "map_desc": e.get("description"), "map_x": at[0], "map_y": at[1], "map_w": at[2], "map_h": at[3],
+              "map_cols": e.get("cols"), "map_span": e.get("span"), "map_rows": e.get("rows"),
+              "map_comps": " | ".join(cat_ref.get(c, c) for c in e.get("categoryIds") or [])}
+        w.writerow([s(mv.get(f)) for f, _, _ in COLUMNS])
     return "﻿" + buf.getvalue()
 
 

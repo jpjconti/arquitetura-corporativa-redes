@@ -3,6 +3,23 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.1 — 04/12/2026
+
+Correção pedida pelo time: o desenho da arquitetura Cross Domain **não pode mudar**.
+
+### Adicionado
+- **Desenho exato** (RF-140): linhas de mapa na planilha (`Map ID`, `Map Parent`, `Map Kind`,
+  `Map X/Y/Width/Height`, `Map Columns/Span/Rows`, `Map Components`); tabela `map_elements`
+  (migração `0003`). O mapa reproduz posições, grades, blocos e caixas do desenho original; uma caixa
+  mostra vários componentes, de qualquer camada.
+
+### Alterado
+- `planilha-v2.csv` refeita: cadastro igual ao de 03/12 (12 camadas, 122 componentes, 175 sistemas),
+  só as tags mudam (D1); desenho idêntico ao original, com uma única adição pedida (caixa SECURITY
+  TESTING em Automated Testing). Na 2.0 a conversão tinha movido 7 controladores de camada, dividido
+  caixas, criado 2 camadas e 25 componentes e arredondado posições — tudo desfeito.
+- Barramento Data Source & Consumers volta a aparecer no nível 0.
+
 ## 2.0 — 04/12/2026
 
 Cadastro por planilha que desenha o mapa (ADR-007, plano em `docs/plano/`). **Incompatível** com a

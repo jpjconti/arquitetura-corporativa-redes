@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 2.0 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 04/12/2026 · **Versão:** 2.1 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 
@@ -28,28 +28,29 @@ importar outra planilha desenha outra arquitetura.
 
 ## Dados
 
-Arquivo de carga: **`planilha-v2.csv`** (gerado em 04/12/2026 a partir da planilha do time e do desenho
-antigo; reproduz o mapa atual). Passa a ser a planilha de manutenção.
+Arquivo de carga: **`planilha-v2.csv`** (refeito em 04/12/2026, v2.1). O **cadastro é o mesmo de 03/12**
+e o **desenho é idêntico ao mapa original**, guardado em linhas de mapa (RF-140).
 
 | Item | Quantidade |
 |------|-----------:|
-| Camadas | 14 (12 + External Domains + barramento Data Source & Consumers, estilo barra) |
-| Componentes | 147 (122 do cadastro + 25 caixas que só existiam no desenho) |
+| Camadas | 12 (inalteradas) |
+| Componentes | 122 (inalterados; os 7 controladores continuam em Automated Network Provisioning) |
 | Sistemas | 175 |
-| Tags | 4 — Fixo, Móvel, Core, Transporte |
-| Ficha dos sistemas | colunas criadas; conteúdo (para que serve, acesso, responsável…) **a preencher** |
+| Tags | 4 — Fixo, Móvel, Core, Transporte (decisão D1; as outras 6 saíram) |
+| Elementos do desenho | 160 — as 158 caixas e molduras do mapa original + 1 espaço vazio + a caixa nova SECURITY TESTING |
+| Ficha dos sistemas | colunas criadas; conteúdo **a preencher** |
 
-Mudanças em relação ao cadastro anterior: 7 categorias de controladores passaram de Automated Network
-Provisioning para Automated Resource (onde são desenhadas); Edge & Closed Loop virou bloco dentro de
-Service Provisioning; cada caixa que juntava várias categorias virou uma caixa por categoria;
-SECURITY TESTING passou a aparecer no mapa; 6 tags removidas (decisão D1).
+Única mudança no desenho, a pedido do time: caixa **SECURITY TESTING** em Automated Testing (as
+outras 5 caixas da camada ficam um pouco mais baixas para caber). Caixas que já reuniam várias
+categorias continuam juntas; as que mostram categorias de outra camada (controladores em Automated
+Resource) continuam onde estavam.
 
 ## Funcionalidades
 
 | Ficha | Funcionalidade | Status |
 |-------|----------------|--------|
 | FT-01 / FT-02 | Login, sessões, perfis e usuários | implementado |
-| FT-03 | Mapa desenhado pela planilha (zonas, estilos, blocos, níveis 0/1/2, Macro camadas) | implementado (v2) |
+| FT-03 | Mapa desenhado pela planilha: desenho exato (linhas de mapa) ou automático; níveis 0/1/2, Macro camadas | implementado (v2.1) |
 | FT-04 | Camadas de leitura | descontinuado |
 | FT-05 | Editor do modelo YAML | descontinuado (v2) |
 | FT-06 | Planilha: exportar, importar, modelo vazio | implementado (v2) |
@@ -60,7 +61,7 @@ SECURITY TESTING passou a aparecer no mapa; 6 tags removidas (decisão D1).
 | FT-18 | Ferramenta genérica e Nova arquitetura | implementado (v2) |
 
 Planejado: RF-035 (casos de uso como caminhos sobre o mapa). Parcial: RNF-062 (desempenho validado
-com 147 componentes e 175 sistemas; meta de 300/2.000 não medida).
+com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 não medida).
 
 ## Decisões registradas
 
@@ -90,4 +91,5 @@ com 147 componentes e 175 sistemas; meta de 300/2.000 não medida).
 - A importação da planilha **substitui** camadas, componentes, sistemas e tags: exporte antes.
 - Repositório sem arquivo `LICENSE`, embora o código declare Apache-2.0.
 - Bloqueio de tentativas de login é por instância na Vercel; imagens até 4 MB na Vercel.
-- Layout das camadas é editado pela planilha (não há arrastar no mapa).
+- O desenho é editado pela planilha (linhas de mapa); não há arrastar no mapa. Componente novo só
+  aparece no mapa depois de ligado a uma caixa (`Map Components`).

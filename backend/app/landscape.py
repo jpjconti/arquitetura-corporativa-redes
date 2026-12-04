@@ -12,8 +12,8 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .models import Asset, Category, Group, ProjectSettings, Tag, Tool, ToolTag, UseCase
-from .sheet import norm_lifecycle, norm_style
+from .models import Asset, Category, Group, MapElement, ProjectSettings, Tag, Tool, ToolTag, UseCase
+from .sheet import norm_lifecycle, norm_map_kind, norm_style
 
 # Campos opcionais (JSON camelCase -> coluna, conversor). Layout do mapa e ficha do sistema (v2).
 GROUP_EXTRA = [("zone", "zone", "s"), ("style", "style", "st"), ("gridRow", "grid_row", "i"),
@@ -81,6 +81,7 @@ def assemble(db: Session) -> dict[str, Any]:
     tools = db.scalars(select(Tool).order_by(Tool.position, Tool.id)).all()
     use_cases = db.scalars(select(UseCase).order_by(UseCase.position, UseCase.id)).all()
     links = db.scalars(select(ToolTag).order_by(ToolTag.tool_id, ToolTag.position)).all()
+    elements = db.scalars(select(MapElement).order_by(MapElement.position, MapElement.id)).all()
 
     tag_ids_by_tool: dict[str, list[str]] = {}
     for link in links:
@@ -116,8 +117,55 @@ def assemble(db: Session) -> dict[str, Any]:
             })
             for u in use_cases
         ],
+        "mapElements": [
+            _clean({
+                "id": e.id, "parentId": e.parent_id, "kind": e.kind, "name": e.name, "description": e.description,
+                "at": e.at, "cols": e.cols, "span": e.span, "rows": e.rows, "categoryIds": e.category_ids or None,
+            })
+            for e in elements
+        ],
         "revision": settings.revision,
     }
+
+
+def _at(v: Any) -> list[float] | None:
+    if not isinstance(v, (list, tuple)) or len(v) != 4:
+        return None
+    try:
+        out = [float(x) for x in v]
+    except (TypeError, ValueError):
+        return None
+    return [int(x) if x.is_integer() else x for x in out] if out[2] > 0 and out[3] > 0 else None
+
+
+def _sync_map(db: Session, elements: list[dict[str, Any]], seen_cats: set[str]) -> int:
+    """Substitui o desenho exato do mapa (RF-140). Categorias inexistentes saem das caixas."""
+    db.execute(delete(MapElement))
+    ids: set[str] = set()
+    rows: list[MapElement] = []
+    for pos, e in enumerate(elements):
+        eid = _str(e.get("id")).strip()[:64]
+        if not eid or eid in ids:
+            continue
+        ids.add(eid)
+        cats = [c for c in (e.get("categoryIds") or []) if _str(c) in seen_cats]
+        rows.append(MapElement(
+            id=eid, parent_id=_str(e.get("parentId")).strip() or None, position=pos,
+            kind=norm_map_kind(e.get("kind")) or "box", name=_str(e.get("name"))[:255],
+            description=e.get("description") or None, at=_at(e.get("at")),
+            cols=_pos_int(e.get("cols")), span=_pos_int(e.get("span")), rows=_pos_int(e.get("rows")),
+            category_ids=list(dict.fromkeys(cats)) or None,
+        ))
+    for row in rows:  # pai inexistente -> elemento vai para a raiz
+        if row.parent_id and row.parent_id not in ids:
+            row.parent_id = None
+    db.add_all(rows)
+    return len(rows)
+
+
+def _pos_int(v: Any) -> int | None:
+    n = _int(v)
+    return n if n and n > 0 else None
 
 
 def put_asset(db: Session, asset_id: str, content: str) -> None:
@@ -272,6 +320,16 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
     db.flush()
     db.add_all(links)
 
+    # Desenho exato do mapa: só muda quando o documento traz a chave (clientes antigos não apagam)
+    if "mapElements" in payload:
+        map_count = _sync_map(db, list(payload.get("mapElements") or []), seen_cats)
+    else:
+        kept = db.scalars(select(MapElement)).all()
+        for row in kept:
+            if row.category_ids and any(c not in seen_cats for c in row.category_ids):
+                row.category_ids = [c for c in row.category_ids if c in seen_cats] or None
+        map_count = len(kept)
+
     settings_row.revision += 1
     db.flush()
     report.update(
@@ -279,6 +337,7 @@ def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None)
         counts={
             "groups": len(seen_groups), "categories": len(seen_cats), "tools": len(seen_tools),
             "tags": len(seen_tags), "useCases": len(seen_ucs), "tagLinks": len(links),
+            "mapElements": map_count,
         },
     )
     return report
