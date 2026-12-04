@@ -8,5 +8,6 @@
 | [ADR-004](./ADR-004-deploy-vercel-neon.md) | Deploy na Vercel com Neon Postgres, mantendo o container | aceita |
 | [ADR-005](./ADR-005-carga-por-planilha.md) | Carga completa pela planilha CSV do portal | aceita |
 | [ADR-006](./ADR-006-pagina-inicial-mapa.md) | Página inicial com o mapa E2E sem painéis sobrepostos | aceita |
+| [ADR-007](./ADR-007-desenho-pela-planilha.md) | O desenho do mapa vem da planilha, não de YAML (substitui ADR-002) | proposta |
 
 Novo ADR: copie um existente, use o próximo número, status `proposta` até ser aprovado.

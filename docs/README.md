@@ -14,6 +14,7 @@
 | [08-desenvolvimento.md](./08-desenvolvimento.md) | Ambiente local, testes, convenções, como criar uma feature |
 | [requisitos/](./requisitos/README.md) | Requisitos funcionais e não funcionais (ids RF/RNF) |
 | [funcionalidades/](./funcionalidades/README.md) | Ficha de cada funcionalidade (FT-xx) |
-| [adr/](./adr/README.md) | Registros de decisão de arquitetura (ADR-001 a ADR-006) |
+| [adr/](./adr/README.md) | Registros de decisão de arquitetura (ADR-001 a ADR-007) |
+| [plano/](./plano/PLANO-v2-cadastro-por-planilha.md) | Plano v2: cadastro por planilha que desenha o mapa (proposto) |
 
 Para agentes de IA, o ponto de entrada é o [`AGENTS.md`](../AGENTS.md) na raiz.

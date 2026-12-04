@@ -24,3 +24,11 @@
 | RNF-050 | Idioma | Interface e mensagens de erro em português (pt-BR). | implementado | revisão |
 | RNF-051 | Observabilidade | `GET /api/health` verifica o banco; logs estruturados no stdout do container. | implementado | `main.py` |
 | RNF-052 | Backup | Backup por `pg_dump` e por `export-code --images` (portável entre instâncias). | implementado | `docs/07-operacao.md` |
+
+## v2 (planejado)
+
+| Id | Categoria | Requisito | St | Verificação |
+|----|-----------|-----------|----|-------------|
+| RNF-060 | Generalidade | Nenhum texto, dado, semente ou regra específica do domínio de redes no código; títulos e rodapé vêm das configurações do projeto. | planejado | revisão + teste com arquitetura de outro domínio |
+| RNF-061 | Generalidade | Apagar tudo e importar outra planilha produz um desenho legível sem ajuste manual (layout automático quando faltam colunas de layout). | planejado | teste ponta a ponta com `examples/` |
+| RNF-062 | Desempenho | Desenho de até 300 componentes e 2.000 sistemas sem travar a navegação (zoom e pan fluidos). | planejado | medição com planilha sintética |

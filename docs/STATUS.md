@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 1.1 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 04/12/2026 · **Versão:** 1.1 (ver [`CHANGELOG.md`](../CHANGELOG.md)) · **Próxima:** v2 planejada
 
 ## Resumo
 
@@ -75,10 +75,22 @@ Requisitos planejados: RF-035 (casos de uso desenhados como caminhos sobre o map
 Decisões do time em 03/12/2026: categorias **separadas por domínio** em Automated Resource; **tags da
 planilha mantidas como estão** (inclusive sistemas com as 10 tags).
 
+## v2 planejada — cadastro por planilha que desenha o mapa
+
+O time decidiu em 04/12/2026 abandonar o modelo YAML: a planilha CSV passa a coordenar o desenho.
+Plano completo em [`plano/PLANO-v2-cadastro-por-planilha.md`](./plano/PLANO-v2-cadastro-por-planilha.md),
+decisão proposta em [ADR-007](./adr/ADR-007-desenho-pela-planilha.md), requisitos RF-100 a RF-131 e
+RNF-060 a RNF-062 (`planejado`). Escopo: manter só as tags Fixo, Móvel, Core e Transporte; remover as
+relações do mapa; adicionar e editar sistemas pelo mapa; ficha completa do sistema; ferramenta
+genérica (apagar tudo e desenhar outra arquitetura). Decisões D1–D5 aguardando o time.
+
+Com isso, a carga do `carga-completa.acd.yaml` (formato v1) perde urgência: a carga de produção
+passa a ser a planilha v2 gerada na fase F3.
+
 ## Próximos passos
 
-1. **Fazer a carga em produção**: **Código → Importar código ou planilha** → `carga-completa.acd.yaml`
-   → conferir a prévia → **Substituir e importar**. Exige perfil editor ou admin.
+1. Responder as decisões D1–D5 do plano v2 e aceitar o ADR-007; então executar as fases F1–F7.
+   (Opcional, para uso imediato: carregar o `carga-completa.acd.yaml` v1 em **Código → Importar**.)
 2. Conferir o mapa: componentes em rosa na lista Macro camadas são lacunas reais (sem sistemas).
 3. Decidir se `SECURITY TESTING` ganha uma caixa no mapa (camada Automated Testing).
 4. Cadastrar os usuários do time (editor/leitura) e trocar a senha do administrador inicial.

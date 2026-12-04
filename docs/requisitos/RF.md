@@ -95,3 +95,21 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-090 | Assistente RAG responde sobre a arquitetura usando o cadastro do banco como contexto. | S | implementado | legado | `test_rag_local_mode` |
 | RF-091 | Sem chave de IA configurada, o assistente responde em modo local mostrando o contexto encontrado. | S | implementado | legado | `test_rag_local_mode` |
 | RF-092 | Geração de descrição, site e ícone de um sistema por IA (editor/admin). | C | implementado | legado | manual |
+
+## v2 · Cadastro por planilha que desenha o mapa (planejado — ver docs/plano/PLANO-v2-cadastro-por-planilha.md)
+
+| Id | Requisito | P | St | Or | Teste |
+|----|-----------|---|----|----|-------|
+| RF-100 | Manter apenas as tags Fixo, Móvel, Core e Transporte (renomeando Fixa e Transp.); excluir as demais e o tratamento especial de OBSOLETO. | M | planejado | pedido | — |
+| RF-101 | O mapa não desenha relações entre camadas e blocos (setas e rótulos removidos). | M | planejado | pedido | — |
+| RF-110 | A planilha CSV é o formato de cadastro: colunas identificadas pelo cabeçalho (inglês, com sinônimos em português), compatível com a planilha de 10 colunas. | M | planejado | pedido | — |
+| RF-111 | Colunas de layout de camada: Group Zone, Group Style (`camada`, `externo`, `barra`), Group Row/Column/Width/Height (grade de 12 colunas), Group Columns; todas opcionais, com padrão automático. | M | planejado | pedido | — |
+| RF-112 | Blocos dentro da camada (Block, Block Columns) e tamanho do componente (Category Width/Height). Identidade do componente: camada + bloco + nome. | M | planejado | pedido | — |
+| RF-113 | O mapa E2E é desenhado a partir do cadastro (sem YAML): zonas, camadas, blocos, componentes e sistemas, com níveis 0/1/2 e Auto. | M | planejado | pedido | — |
+| RF-114 | Exportação da planilha v2 com todas as colunas e ids; reimportar a exportação reproduz o mesmo cadastro e o mesmo desenho. | M | planejado | pedido | — |
+| RF-115 | A prévia da importação avisa sobreposição de camadas e colunas desconhecidas. | S | planejado | pedido | — |
+| RF-120 | Ficha do sistema: Purpose, Usage, Access URL, Access Instructions, Owner, Contact, Lifecycle Status (lista fixa), Documentation Links, Vendor, além de descrição e tags. | M | planejado | pedido | — |
+| RF-121 | Clicar num sistema (no mapa ou na busca) abre a ficha num painel sobre o mapa, que fecha com Esc ou clique fora. | M | planejado | pedido | — |
+| RF-122 | Editor/admin adiciona sistema a um componente pelo mapa; edita, move de componente e exclui pela ficha; a mudança grava no banco e aparece na planilha exportada. | M | planejado | pedido | — |
+| RF-130 | Ação "Nova arquitetura" (admin): baixa o backup e limpa cadastro e configurações, com confirmação explícita. | M | planejado | pedido | — |
+| RF-131 | Portal vazio orienta a primeira carga e oferece o modelo de planilha para baixar. | S | planejado | pedido | — |
