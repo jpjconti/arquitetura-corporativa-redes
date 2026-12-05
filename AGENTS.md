@@ -53,7 +53,7 @@ frontend/                  React 19 + TypeScript + Vite + Tailwind 4
   src/App.tsx              SPA principal (grande; mude com cuidado)
   src/components/          um componente por arquivo
   src/components/E2EMap.tsx     mapa (casca React; estado vazio; botão Adicionar sistema)
-  src/components/E2ELayerTree.tsx  lista de camadas (fora de uso desde a v2.3: a barra lateral saiu)
+  src/components/E2ELayerTree.tsx  lista de camadas (fora de uso desde a v2.3: o grupo Macro camadas saiu do menu)
   src/components/SystemDrawer.tsx  ficha do sistema: ver, criar, editar, mover, excluir
   src/components/MapDesigner.tsx   Modo desenho (admin): ferramentas, painel, versões
   src/e2emap/design.ts          operações puras do editor (mover, redimensionar, aninhar, excluir)
@@ -90,7 +90,7 @@ index.py, vercel.json, .python-version, .vercelignore   deploy na Vercel (docs/0
    **Modo desenho** (FT-19): o admin edita esse desenho na tela (`MapDesigner` + `design.ts`); só o
    admin grava `mapElements` (o `PUT` de editor ignora a chave). Conexões, textos e formas são
    elementos `link`/`text`/`shape`, desenhados por cima em `drawFree`.
-   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. Não há barra lateral (v2.3): a navegação fica numa faixa no topo. Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
+   Níveis: 0 camadas, 1 componentes, 2 sistemas; "Auto" segue o zoom. O menu à esquerda não lista camadas (v2.3, pedido do time). Cores e tamanhos de texto seguem `docs/06-design-system.md` (seção 5).
 4. **Ficha e edição**: clique num sistema → `SystemDrawer` (também pela busca e pelas visões).
    Editor/admin criam (botão **Adicionar sistema em …**), editam, movem e excluem; grava pelo
    fluxo 2.

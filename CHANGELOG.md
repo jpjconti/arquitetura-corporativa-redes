@@ -14,7 +14,7 @@ Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 ### Alterado
 - Mapa: um tamanho de fonte para todos os títulos de camada, um para todos os módulos e um para todos os
   sistemas (RF-161); paleta mais suave e pesos de fonte menores; domínios externos em tom claro.
-- **Barra lateral removida** (RF-162): navegação numa faixa no topo, com as tags como filtros.
+- Menu à esquerda **sem o grupo das camadas** (Macro camadas) (RF-162); o resto do menu fica.
 - Responsividade (RF-163): cabeçalho do projeto em uma faixa compacta, mapa ocupando a altura da tela,
   reenquadramento ao girar o celular, desenho alinhado ao topo no celular, rodapé fino, cabeçalho com
   menos itens em telas médias, Modo desenho só a partir de tablet.

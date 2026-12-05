@@ -122,6 +122,6 @@ Legenda: **P** prioridade (M/S/C/W) · **St** status · **Or** origem (legado, v
 | RF-156 | Tudo que o Modo desenho faz é exportado e importado pela planilha (colunas Map Layer, Map From, Map To, Map Style). | M | implementado | pedido (04/12) | `test_design_rows_text_shape_links_and_style` |
 | RF-160 | O portal abre em qualquer navegador moderno (Chrome, Safari, Edge, Firefox) logo após um novo deploy, sem limpar cache. | M | implementado | incidente (04/12) | `test_index_html_etag_follows_content` |
 | RF-161 | Tamanho de fonte único por tipo de texto no mapa (títulos de camada, nomes de módulo, nomes de sistema). | M | implementado | pedido (04/12) | manual (capturas níveis 0/1/2) |
-| RF-162 | Sem barra lateral: navegação no topo (Arquitetura, Documentação, Casos de uso, tags). | M | implementado | pedido (04/12) | manual (390/768/1280/2560 px) |
+| RF-162 | Menu à esquerda sem o grupo das camadas (Macro camadas); ficam Arquitetura, Documentação, Casos de uso e Tags. | M | implementado | pedido (04/12) | manual (390/768/1280/2560 px) |
 | RF-163 | Portal utilizável de 360 px a 2560 px: sem rolagem lateral, mapa ocupando a tela, cabeçalho do projeto compacto. | M | implementado | pedido (04/12) | manual (Playwright, 4 tamanhos) |
 | RF-131 | Portal vazio orienta a primeira carga e oferece o modelo de planilha para baixar. | S | implementado | pedido | `test_import_rejects_non_sheet_and_template_is_valid` + manual |

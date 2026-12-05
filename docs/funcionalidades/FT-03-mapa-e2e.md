@@ -26,7 +26,7 @@ desenho que nasce do cadastro (a planilha) e serve para qualquer arquitetura.
   leva a câmera até ela e esmaece o resto. **Trilha**, Esc e "↑ Nível" sobem um nível.
 - **Clique num sistema** (nível 2) abre a ficha do sistema (FT-17). Com um componente selecionado,
   editor/admin veem **Adicionar sistema em …** no canto do mapa.
-- ~~Macro camadas (barra lateral)~~ retirada na v2.3 a pedido do time; a navegação fica no topo;
+- ~~Macro camadas (grupo do menu à esquerda)~~ retirado na v2.3 a pedido do time;
   clicar leva o mapa até o item.
 - **Link direto**: `#id` na URL (id da camada ou do componente) abre o mapa focado.
 - **Portal vazio**: o mapa explica como fazer a primeira carga (FT-18).

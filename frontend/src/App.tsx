@@ -222,6 +222,9 @@ export default function App() {
 
   const [selectedToolId, setSelectedToolId] = useState<string | null>(null);
   const [newSystemIn, setNewSystemIn] = useState<string | null>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 768);
+  const [isUseCasesOpen, setIsUseCasesOpen] = useState(false);
+  const [isTagsOpen, setIsTagsOpen] = useState(false);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
 
   const handleSelectTag = (tagId: string | null) => {
@@ -526,6 +529,13 @@ export default function App() {
         {/* Top bar layer on mobile, brand section on desktop */}
         <div className="flex items-center justify-between w-full sm:w-auto shrink-0 gap-2">
           <div className="flex items-center gap-2 md:gap-3">
+            <button
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              aria-label="Abrir ou fechar o menu"
+              className="p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
+            >
+              <Menu size={20} />
+            </button>
             <div
               className="flex items-center gap-2 md:gap-3 group/settings cursor-pointer select-none"
               onClick={() => {
@@ -765,44 +775,231 @@ export default function App() {
               className="flex h-full w-full relative"
             >
 
-              <main className="flex-1 overflow-y-auto bg-slate-50/60 scroll-smooth">
-                <nav aria-label="Navegação" className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/80">
-                  <div className="max-w-[2048px] mx-auto px-3 sm:px-5 xl:px-8 h-12 flex items-center gap-1 overflow-x-auto no-scrollbar">
-                    {([
-                      ["e2e", "Arquitetura", Workflow],
-                      ["documentation", "Documentação", FileText],
-                    ] as const).map(([mode, label, Icon]) => (
-                      <button key={mode} onClick={() => { setViewMode(mode); setSelectedTagId(null); }}
-                        className={cn("h-8 px-3 rounded-lg text-[12.5px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors",
-                          viewMode === mode ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>
-                        <Icon size={14} /> {label}
+              {/* Sidebar Backdrop */}
+              <AnimatePresence>
+                {isSidebarOpen && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-30 md:hidden"
+                  />
+                )}
+              </AnimatePresence>
+
+              <aside className={cn(
+                "fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 flex flex-col z-40 transition-all duration-300 md:relative md:translate-x-0 md:z-auto",
+                isSidebarOpen 
+                  ? "translate-x-0 shadow-2xl md:w-64 md:opacity-100" 
+                  : "-translate-x-full md:w-0 md:opacity-0 overflow-hidden md:border-r-0 shadow-none"
+              )}>
+                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                  <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">Navegação</h3>
+                  <button
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="p-2 -mr-2 rounded-lg hover:bg-slate-50 md:hidden text-slate-400"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <nav className="flex-1 overflow-y-auto p-2 space-y-3">
+                  {/* Visões Principais */}
+                  <div className="space-y-1 mb-2 border-b border-slate-100 pb-2.5">
+                    <button
+                      onClick={() => {
+                        setViewMode("e2e");
+                        setSearch("");
+                        if (window.innerWidth < 768) setIsSidebarOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                        viewMode === "e2e"
+                          ? "bg-slate-800 text-white shadow-sm font-extrabold"
+                          : "text-slate-650 hover:bg-slate-50 hover:text-slate-900"
+                      )}
+                    >
+                      <Workflow size={13} className={viewMode === "e2e" ? "text-indigo-400" : "text-slate-400"} />
+                      <span>Arquitetura E2E</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setViewMode("documentation");
+                        setSearch("");
+                        if (window.innerWidth < 768) setIsSidebarOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                        viewMode === "documentation"
+                          ? "bg-slate-800 text-white shadow-sm font-extrabold"
+                          : "text-slate-650 hover:bg-slate-50 hover:text-slate-900"
+                      )}
+                    >
+                      <FileText size={13} className={viewMode === "documentation" ? "text-indigo-400" : "text-slate-400"} />
+                      <span>Documentação</span>
+                    </button>
+                  </div>
+
+                  {/* Casos de Uso Section */}
+                  <div className="pt-3 border-t border-slate-100 mt-2">
+                    <div className="w-full flex items-center justify-between px-3 py-2">
+                      <button
+                        onClick={() => setIsUseCasesOpen(!isUseCasesOpen)}
+                        className="flex-1 flex items-center justify-between text-left transition-all hover:bg-slate-50 text-slate-600 hover:text-slate-900 group/uc"
+                      >
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                          Casos de Uso
+                        </span>
+                        <div className="text-slate-400 group-hover/uc:text-indigo-600 transition-colors">
+                          {isUseCasesOpen ? (
+                            <ChevronDown size={14} />
+                          ) : (
+                            <ChevronRight size={14} />
+                          )}
+                        </div>
                       </button>
-                    ))}
-                    {(data.useCases?.length ?? 0) > 0 && (
-                      <select aria-label="Casos de uso" value={viewMode === "usecases" ? selectedUseCaseId || "" : ""}
-                        onChange={(e) => { if (e.target.value) { setSelectedUseCaseId(e.target.value); setViewMode("usecases"); } }}
-                        className={cn("h-8 pl-3 pr-7 rounded-lg text-[12.5px] font-semibold border-0 cursor-pointer max-w-[220px]",
-                          viewMode === "usecases" ? "bg-slate-900 text-white" : "bg-transparent text-slate-600 hover:bg-slate-100")}>
-                        <option value="">Casos de uso</option>
-                        {data.useCases!.map((uc) => <option key={uc.id} value={uc.id}>{uc.name}</option>)}
-                      </select>
-                    )}
-                    {data.tags.length > 0 && <span className="w-px h-5 bg-slate-200 mx-2 shrink-0" />}
-                    {data.tags.map((tag) => {
-                      const on = viewMode === "tag" && selectedTagId === tag.id;
-                      return (
-                        <button key={tag.id} title={`Sistemas com a tag ${tag.name}`}
-                          onClick={() => { if (on) { setSelectedTagId(null); setViewMode("e2e"); } else { setSelectedTagId(tag.id); setViewMode("tag"); } }}
-                          className={cn("h-7 px-2.5 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 whitespace-nowrap border transition-colors",
-                            on ? "bg-indigo-600 border-indigo-600 text-white" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50")}>
-                          <span className={cn("w-1.5 h-1.5 rounded-full", on ? "bg-white" : (tag.color || "bg-indigo-300"))} />
-                          {tag.name}
-                          <span className={cn("text-[10px] tabular-nums", on ? "text-indigo-100" : "text-slate-400")}>{data.tools.filter((t) => t.tagIds?.includes(tag.id)).length}</span>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {isUseCasesOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden space-y-0.5"
+                        >
+                          {(!data.useCases || data.useCases.length === 0) ? (
+                            <p className="px-3 py-2 text-[10px] text-slate-400 italic">
+                              Nenhum caso de uso cadastrado
+                            </p>
+                          ) : (
+                            data.useCases.map(uc => (
+                              <button
+                                key={uc.id}
+                                onClick={() => {
+                                  setViewMode("usecases");
+                                  setSelectedUseCaseId(uc.id);
+                                  if (window.innerWidth < 768) setIsSidebarOpen(false);
+                                }}
+                                className={cn(
+                                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all group",
+                                  selectedUseCaseId === uc.id && viewMode === "usecases"
+                                    ? "bg-indigo-50 text-indigo-700 shadow-sm ring-1 ring-indigo-200" 
+                                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                )}
+                              >
+                                <div className="flex items-center gap-2.5 overflow-hidden">
+                                  <div className={cn(
+                                    "w-1.5 h-1.5 rounded-full",
+                                    selectedUseCaseId === uc.id && viewMode === "usecases" ? "bg-indigo-500" : "bg-slate-300 group-hover:bg-slate-400"
+                                  )} />
+                                  <span className="truncate">{uc.title}</span>
+                                </div>
+                                <ChevronRight size={12} className={cn(
+                                  "transition-transform",
+                                  selectedUseCaseId === uc.id && viewMode === "usecases" ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0 group-hover:translate-x-0 group-hover:opacity-40"
+                                )} />
+                              </button>
+                            ))
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Status e Classificações (Tags) Section */}
+                  <div className="pt-3 border-t border-slate-100 mt-2">
+                    <div className="w-full flex items-center justify-between px-3 py-2">
+                      <button
+                        onClick={() => setIsTagsOpen(!isTagsOpen)}
+                        className="flex-1 flex items-center justify-between text-left transition-all hover:bg-slate-50 text-slate-650 hover:text-slate-900 group/tags mr-2"
+                      >
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1">
+                          <Tag size={10} className="text-slate-400" />
+                          Classificações (Tags)
+                        </span>
+                        <div className="text-slate-400 group-hover/tags:text-indigo-600 transition-colors">
+                          {isTagsOpen ? (
+                            <ChevronDown size={14} />
+                          ) : (
+                            <ChevronRight size={14} />
+                          )}
+                        </div>
+                      </button>
+                      {selectedTagId !== null && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTagId(null);
+                            setViewMode("e2e");
+                          }}
+                          className="p-1.5 rounded-lg text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-all flex items-center gap-1 shadow-sm select-none"
+                          title="Voltar para E2E (Limpar Filtros)"
+                        >
+                          <RotateCcw size={11} className="text-indigo-600 animate-pulse" />
+                          <span className="text-[9px] uppercase tracking-wider font-extrabold pr-0.5">Limpar</span>
                         </button>
-                      );
-                    })}
+                      )}
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {isTagsOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden px-2 pt-1 pb-4 space-y-1"
+                        >
+                          {data.tags.map((tag) => {
+                            const count = data.tools.filter((t) => t.tagIds?.includes(tag.id)).length;
+                            return (
+                              <button
+                                key={tag.id}
+                                onClick={() => {
+                                  setSelectedTagId(tag.id);
+                                  setViewMode("tag");
+                                  if (window.innerWidth < 768) setIsSidebarOpen(false);
+                                }}
+                                className={cn(
+                                  "w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all group",
+                                  selectedTagId === tag.id
+                                    ? "bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-500"
+                                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent hover:border-slate-100"
+                                )}
+                              >
+                                <div className="flex items-center gap-2 overflow-hidden">
+                                  <span
+                                    className={cn(
+                                      "w-1.5 h-1.5 rounded-full shrink-0",
+                                      selectedTagId === tag.id
+                                        ? "bg-white"
+                                        : (tag.color || "bg-indigo-300")
+                                    )}
+                                  />
+                                  <span className="truncate uppercase tracking-tight text-[11px] font-bold">{tag.name}</span>
+                                </div>
+                                <span
+                                  className={cn(
+                                    "text-[9px] font-extrabold px-1.5 py-0.5 rounded-sm shrink-0",
+                                    selectedTagId === tag.id
+                                      ? "bg-indigo-700 text-white"
+                                      : "bg-slate-100 text-slate-500 group-hover:bg-slate-200"
+                                  )}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </nav>
+              </aside>
+
+              <main className="flex-1 overflow-y-auto bg-slate-50/60 scroll-smooth">
                 <div className="max-w-[2048px] mx-auto p-3 sm:p-5 xl:p-8">
                 {viewMode === "tag" && selectedTagId && selectedTag ? (
                   <div id="exportable-tag-page" className="max-w-[1400px] mx-auto space-y-6">
@@ -1001,7 +1198,7 @@ export default function App() {
                             Selecione um Caso de Uso
                           </h3>
                           <p className="text-xs text-slate-400 font-semibold max-w-sm mx-auto leading-relaxed">
-                            Escolha um caso de uso no menu **Casos de uso** no topo para exibir o seu desenho C4 Model em tempo real.
+                            Escolha um caso de uso no menu à esquerda, em **Casos de Uso** para exibir o seu desenho C4 Model em tempo real.
                           </p>
                         </div>
                       </div>
