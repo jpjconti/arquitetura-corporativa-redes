@@ -549,7 +549,7 @@ export class MapEngine {
     this.ro.observe(stage);
   }
 
-  dispose() { cancelAnimationFrame(this.anim); this.ro.disconnect(); this.disposers.forEach((d) => d()); }
+  dispose() { clearTimeout(this.tapTimer); cancelAnimationFrame(this.anim); this.ro.disconnect(); this.disposers.forEach((d) => d()); }
 
   setModel(M: Model, keepView = false) {
     this.M = M;
@@ -579,7 +579,9 @@ export class MapEngine {
 
   private lodFor(k: number): 0 | 1 | 2 {
     if (this.level !== "auto") return this.level;
-    return 7 * k < 5.4 ? 0 : 1;
+    // muda de nível só quando o texto do nível seguinte já fica legível na tela (≈7,5 px),
+    // em qualquer tamanho de tela — no celular o zoom precisa ir mais longe antes de trocar
+    return capG * k < 7.5 ? 0 : 1;
   }
 
   apply(force = false) {
@@ -590,7 +592,7 @@ export class MapEngine {
     if (this.svg.dataset.lod !== lod) this.svg.dataset.lod = lod;
     let open = 0;
     for (const c of M.caps) {
-      const o = !!(c.chip && (this.level === 2 || (this.level === "auto" && lod === "detail" && c.chip.font * k >= 7)));
+      const o = !!(c.chip && (this.level === 2 || (this.level === "auto" && lod === "detail" && c.chip.font * k >= 7.5)));
       if (force || c._o !== o) { c._o = o; c.el!.classList.toggle("open", o); }
       if (o) open++;
     }
@@ -677,6 +679,23 @@ export class MapEngine {
   }
 
   /* interação */
+  private pinchEnd = 0;
+  private lastType = "mouse";
+  private lastTap: { t: number; x: number; y: number } | null = null;
+  private tapTimer = 0;
+
+  /** toque simples: abre a ficha se for um sistema; senão só destaca a caixa (sem mover a vista) */
+  private tap(hit: Element | null, fly: boolean) {
+    if (!this.M) return;
+    const g = hit?.closest("[data-id]") as SVGGElement | null;
+    if (!g) return this.select("e2e", { fly: false });
+    let n = this.M.byId.get(g.dataset.id!); if (!n) return;
+    if (this.svg.dataset.lod === "overview") while (n.parent && n.kind !== "layer" && n.kind !== "zone" && !n.spine) n = n.parent;
+    const chip = hit?.closest(".chip") as SVGGElement | null;
+    if (chip && n._o) { this.select(n.id, { hlSys: chip.dataset.tool!, fly }); this.ev.onSystem?.(chip.dataset.tool!); return; }
+    this.select(n.id, { fly });
+  }
+
   private bind() {
     const svg = this.svg;
     const on = <K extends keyof SVGElementEventMap>(t: K, fn: (e: SVGElementEventMap[K]) => void, o?: AddEventListenerOptions) => {
@@ -700,7 +719,26 @@ export class MapEngine {
     });
     const up = (e: PointerEvent) => {
       if (!this.ptrs.has(e.pointerId)) return;
+      const wasPinch = this.ptrs.size > 1 || this.pinch !== null;
       this.ptrs.delete(e.pointerId); if (this.ptrs.size < 2) this.pinch = null; svg.classList.remove("drag");
+      if (wasPinch) { this.pinchEnd = performance.now(); return; }
+      this.lastType = e.pointerType;
+      // toque (celular/tablet): toque duplo = zoom no ponto; toque simples não voa para outra camada
+      if (e.pointerType === "touch" && this.moved < 10 && this.ptrs.size === 0 && e.type === "pointerup" && this.M) {
+        if (performance.now() - this.pinchEnd < 350) return; // dedo que sobrou da pinça
+        const now = performance.now(), last = this.lastTap;
+        if (last && now - last.t < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 36) {
+          clearTimeout(this.tapTimer); this.lastTap = null;
+          const r = this.rect(), f = 2, k = Math.min(60, this.view.k * f), g = k / this.view.k, px = e.clientX - r.left, py = e.clientY - r.top;
+          this.animateTo({ k, x: px - (px - this.view.x) * g, y: py - (py - this.view.y) * g });
+          return;
+        }
+        this.lastTap = { t: now, x: e.clientX, y: e.clientY };
+        const hit = document.elementFromPoint(e.clientX, e.clientY) as Element | null;
+        clearTimeout(this.tapTimer);
+        this.tapTimer = window.setTimeout(() => { this.lastTap = null; this.tap(hit, false); }, 320);
+        return;
+      }
       if (this.moved < 5 && this.ptrs.size === 0 && e.type === "pointerup" && this.M) {
         const hit = document.elementFromPoint(e.clientX, e.clientY) as Element | null, g = hit?.closest("[data-id]") as SVGGElement | null;
         if (!g) return this.select("e2e", { fly: false });
@@ -717,6 +755,6 @@ export class MapEngine {
     };
     on("pointerup", up); on("pointercancel", up);
     on("wheel", (e) => { e.preventDefault(); cancelAnimationFrame(this.anim); const r = this.rect(); this.zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-    on("dblclick", (e) => { const r = this.rect(); cancelAnimationFrame(this.anim); this.zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
+    on("dblclick", (e) => { if (this.lastType === "touch") return; const r = this.rect(); cancelAnimationFrame(this.anim); this.zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
   }
 }

@@ -38,6 +38,11 @@ blocos, espaços vazios e caixas que mostram um ou vários componentes de qualqu
 arquitetura Cross Domain, que reproduz o mapa original sem nenhuma mudança de distribuição. Sem
 linhas de mapa, vale o desenho automático descrito acima. Detalhes em `docs/05-arquitetura-como-codigo.md` (3a).
 
+### Toque (v2.3)
+Celular e tablet: pinça e toque duplo dão zoom; toque simples destaca a caixa sem mover a vista; toque
+num sistema (nível 2) abre a ficha. No Auto, a troca de nível depende do tamanho do texto na tela, não
+do zoom relativo — por isso no celular é preciso aproximar mais antes de ver os módulos.
+
 ## Onde está no código
 | Camada | Arquivos |
 |--------|----------|

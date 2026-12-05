@@ -18,6 +18,9 @@ Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 - Responsividade (RF-163): cabeçalho do projeto em uma faixa compacta, mapa ocupando a altura da tela,
   reenquadramento ao girar o celular, desenho alinhado ao topo no celular, rodapé fino, cabeçalho com
   menos itens em telas médias, Modo desenho só a partir de tablet.
+- Mapa no toque (celular/tablet): **toque duplo dá zoom** no ponto; toque simples só destaca (não leva
+  mais para outra camada); o dedo que sobra depois da pinça não conta como toque. No modo Auto o nível
+  só muda quando o texto do nível seguinte fica legível na tela (≈7,5 px), em qualquer tamanho de tela.
 
 ## 2.2 — 04/12/2026
 
