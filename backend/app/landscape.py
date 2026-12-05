@@ -139,7 +139,7 @@ def _at(v: Any) -> list[float] | None:
     return [int(x) if x.is_integer() else x for x in out] if out[2] > 0 and out[3] > 0 else None
 
 
-STYLE_KEYS = {"fill", "stroke", "color", "shape", "dashed", "arrow", "size", "bold", "points", "align"}
+STYLE_KEYS = {"fill", "stroke", "color", "shape", "dashed", "arrow", "size", "sysSize", "bold", "points", "align"}
 
 
 def clean_style(v: Any) -> dict[str, Any] | None:

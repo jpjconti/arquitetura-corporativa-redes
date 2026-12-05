@@ -3,6 +3,13 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.4 — 04/12/2026
+
+### Adicionado
+- Modo desenho: **tamanho da fonte** por elemento (título/nome de camada, bloco, moldura e módulo;
+  sistemas do módulo) e **seleção múltipla** para alterar fonte e cores de várias camadas ou módulos de
+  uma vez (RF-157). Estilo `sysSize` na planilha (`Map Style`).
+
 ## 2.3 — 04/12/2026
 
 ### Corrigido

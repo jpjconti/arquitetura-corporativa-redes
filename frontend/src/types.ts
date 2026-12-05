@@ -111,8 +111,10 @@ export interface MapStyle {
   dashed?: boolean;
   /** conexões e setas: ponta em 'end' (padrão), 'both' ou 'none' */
   arrow?: 'end' | 'both' | 'none';
-  /** tamanho da fonte (textos livres) */
+  /** tamanho da fonte: texto livre ou título/nome do elemento (camada, bloco, módulo, moldura) */
   size?: number;
+  /** tamanho da fonte dos sistemas dentro do módulo (nível 2) */
+  sysSize?: number;
   bold?: boolean;
   align?: 'start' | 'center';
   /** linha/seta livre: x1, y1, x2, y2 no canvas */

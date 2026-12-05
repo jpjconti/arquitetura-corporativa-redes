@@ -21,6 +21,11 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
   componentes mostrados na caixa e seus sistemas, cores (fundo, borda, texto), tracejado, pontas da
   conexão, fonte do texto, posição e tamanho numéricos, frente/trás, excluir do desenho ou também do
   cadastro.
+- **Fonte** (v2.4): tamanho do título/nome de cada camada, bloco, moldura e módulo, e dos sistemas dentro
+  do módulo. "Padrão" volta ao tamanho automático, igual para todas as caixas do mesmo tipo.
+- **Seleção múltipla** (v2.4): Shift/Ctrl/Cmd + clique soma; Shift + arrastar no fundo seleciona por
+  área; Ctrl+A tudo; botões "Todas as camadas", "Todos os módulos"… Com vários selecionados: fonte,
+  cores, mover juntos (arrastar ou setas) e remover do desenho.
 - Desfazer/refazer, atalhos (Delete, setas, Esc), zoom pela roda, arrastar o fundo para navegar.
 - **Versões**: uma automática ao abrir; **Salvar versão** com descrição; **Versões** restaura só o
   desenho.

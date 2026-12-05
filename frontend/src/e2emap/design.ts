@@ -78,6 +78,13 @@ export function moveBy(els: MapElement[], M: Model, id: string, dx: number, dy: 
   });
 }
 
+/** move vários juntos (ignora quem já se move por estar dentro de outro selecionado) */
+export function moveMany(els: MapElement[], M: Model, ids: string[], dx: number, dy: number): MapElement[] {
+  const all = new Set(ids);
+  const roots = ids.filter((id) => { let p = els.find((e) => e.id === id)?.parentId; while (p) { if (all.has(p)) return false; p = els.find((e) => e.id === p)?.parentId; } return true; });
+  return roots.reduce((acc, id) => (acc.find((e) => e.id === id)?.kind === "link" ? acc : moveBy(acc, M, id, dx, dy)), els);
+}
+
 export function setRect(els: MapElement[], M: Model, id: string, r: Box): MapElement[] {
   const base = freeze(els, M, id);
   return base.map((e) => (e.id === id ? { ...e, at: rnd({ x: r.x, y: r.y, w: Math.max(16, r.w), h: Math.max(12, r.h) }) } : e));

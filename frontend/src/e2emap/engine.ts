@@ -302,7 +302,7 @@ function chipLayout(n: MapNode) {
   const ix = b.x + (v ? 16 : 3), iy = b.y + (v ? 4 : 10), iw = b.w - (v ? 20 : 6), ih = b.h - (v ? 8 : 13);
   // fonte única para todos os sistemas do mapa; colunas: o mínimo que cabe na altura
   let best: { c: number; r: number; cw: number; chH: number; f: number } | null = null;
-  for (let f = TYPE.chip; f >= 3 && !best; f -= 0.4) {
+  for (let f = n.style?.sysSize ?? TYPE.chip; f >= 3 && !best; f -= 0.4) {
     const chH = f / 0.56;
     for (let c = 1; c <= S.length; c++) {
       const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * 1.6) / c;
@@ -365,11 +365,14 @@ function badge(x: number, y: number, txt: string | number, fs: number) {
 }
 function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   const b = n.box!;
+  // tamanho escolhido no Modo desenho: a visão geral acompanha na mesma proporção
+  const base = n.kind === "zone" ? 7.5 : n.kind === "layer" ? TYPE.layer : 0;
+  const scale = n.style?.size && base ? n.style.size / base : 1, ovF = ovFs * scale;
   if (rot) {
-    const t = wrap(title, b.h - 24, b.w - 10, Math.min(13, ovFs), 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(title, b.h - 24, b.w - 10, Math.min(13, ovF), 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     return `<g class="ov" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs, "ot")}</g>`;
   }
-  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, ovFs, ovFs, 0.58);
+  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, ovF, ovF, 0.58);
   const sfs = TYPE.sub;
   const showSub = !!sub && sub.length * sfs * 0.55 < b.w - 16 && b.h > ov.lines.length * ov.fs * 1.15 + sfs * 2.6;
   const total = ov.lines.length * ov.fs * 1.15 + (showSub ? sfs * 1.9 : 0);
@@ -404,26 +407,26 @@ function drawNodeBase(n: MapNode) {
   if (n.kind === "zone") {
     // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
     const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.at));
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 14}" font-size="7.5">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 7 + (n.style?.size ?? 7.5)}" font-size="${n.style?.size ?? 7.5}">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
   }
   if (n.kind === "layer" && n.bar) {
-    const t = wrap(n.name, b.h - 24, 18, TYPE.layer + 1, 6, 0.58), cx = b.x + 13, cy = b.y + b.h / 2;
+    const t = wrap(n.name, b.h - 24, 18 + ((n.style?.size ?? 0) > TYPE.layer ? n.style!.size! - TYPE.layer : 0), n.style?.size ?? TYPE.layer + 1, 6, 0.58), cx = b.x + 13, cy = b.y + b.h / 2;
     return `<g class="n layer bar" data-id="${esc(n.id)}">${tip(n)}${base}<g class="lt-bar" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines.slice(0, 1), cx, cy, t.fs, "lt")}</g>${overviewBlock(n, n.name, "", true)}</g>`;
   }
   if (n.kind === "layer") {
-    const t = fit(n.name, b.w - 44, TYPE.layer, 0.58);
-    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 16}" font-size="${TYPE.layer}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
+    const lf = n.style?.size ?? TYPE.layer, t = fit(n.name, b.w - 44, lf, 0.58);
+    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 5.5 + lf}" font-size="${lf}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
   }
-  if (n.kind === "block") return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 10.5}" font-size="${TYPE.block}">${esc(fit(n.name.toUpperCase(), b.w - 10, TYPE.block, 0.68))}</text></g>`;
+  if (n.kind === "block") { const bf = n.style?.size ?? TYPE.block; return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 3.9 + bf}" font-size="${bf}">${esc(fit(n.name.toUpperCase(), b.w - 10, bf, 0.68))}</text></g>`; }
   const up = n.name.toUpperCase();
   let lbl: string, tl: string;
   if (n.vertical) {
-    const t = wrap(n.name, b.h - 16, b.w - 8, 12, 5, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(n.name, b.h - 16, b.w - 8, n.style?.size ?? 12, n.style?.size ?? 5, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     lbl = `<g class="vl"><g class="lbl" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs)}</g></g>`;
     const lx = b.x + 9, ly = b.y + b.h / 2;
     tl = `<text class="tl" transform="rotate(-90 ${lx} ${ly})" x="${lx}" y="${ly + 2}" font-size="6" text-anchor="middle">${esc(fit(up, b.h - 12, 6))}</text>`;
   } else {
-    const lb = capLabelBox(b), g = capFs.get(n.parent!.id) ?? capG;
+    const lb = capLabelBox(b), g = n.style?.size ?? capFs.get(n.parent!.id) ?? capG;
     const t = wrap(n.name, lb.w, lb.h, g, g, 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
     tl = `<text class="tl" x="${b.x + 3.5}" y="${b.y + 7.4}" font-size="5.2">${esc(fit(n.name, b.w - 7, 5.2, 0.62))}</text>`;

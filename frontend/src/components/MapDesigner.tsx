@@ -17,7 +17,7 @@ import {
 import type { Category, Group, LandscapeData, MapElement, MapElementKind, MapStyle } from "../types";
 import { buildModel, renderStatic, linkPoints, FREE, type Box as R } from "../e2emap/engine";
 import {
-  materialize, moveBy, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
+  materialize, moveBy, moveMany, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
   freeze, bringToFront, sendToBack, uid, snap, lineBox,
 } from "../e2emap/design";
 import { listMapVersions, restoreMapVersion, saveMapVersion, type MapVersionRow } from "../services/api";
@@ -28,7 +28,8 @@ import "../e2emap/e2emap.css";
 type Tool = "select" | "layer" | "box" | "block" | "zone" | "text" | "rect" | "ellipse" | "line" | "arrow" | "link";
 type Drag =
   | { t: "pan"; sx: number; sy: number; vx: number; vy: number }
-  | { t: "move"; id: string; sx: number; sy: number; moved: boolean }
+  | { t: "move"; id: string; ids: string[]; sx: number; sy: number; moved: boolean }
+  | { t: "marquee"; x0: number; y0: number; add: boolean }
   | { t: "resize"; id: string; dir: string; start: R; sx: number; sy: number }
   | { t: "point"; id: string; idx: 0 | 1 }
   | { t: "draw"; tool: Tool; x0: number; y0: number; x1: number; y1: number };
@@ -67,7 +68,10 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [tool, setTool] = useState<Tool>("select");
-  const [sel, setSel] = useState<string | null>(null);
+  const [selIds, setSelIds] = useState<string[]>([]);
+  const sel = selIds.length === 1 ? selIds[0] : null;
+  const setSel = (id: string | null) => setSelIds(id ? [id] : []);
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [linkFrom, setLinkFrom] = useState<string | null>(null);
   const [draft, setDraft] = useState<MapElement[] | null>(null);
   const [drawBox, setDrawBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
@@ -189,7 +193,14 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       const b = boxOf(M, els, sel); if (b) drag.current = { t: "resize", id: sel, dir: h, start: b, sx: p.x, sy: p.y };
       return;
     }
-    if (hit) { setSel(hit); drag.current = { t: "move", id: hit, sx: p.x, sy: p.y, moved: false }; return; }
+    const additive = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+    if (hit) {
+      if (additive) { setSelIds((cur) => (cur.includes(hit) ? cur.filter((x) => x !== hit) : [...cur, hit])); return; }
+      const ids = selIds.includes(hit) && selIds.length > 1 ? selIds : [hit];
+      if (!selIds.includes(hit) || selIds.length === 1) setSel(hit);
+      drag.current = { t: "move", id: hit, ids, sx: p.x, sy: p.y, moved: false }; return;
+    }
+    if (additive) { drag.current = { t: "marquee", x0: p.x, y0: p.y, add: true }; setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
     setSel(null);
     drag.current = { t: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
   };
@@ -199,12 +210,13 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     if (d.t === "pan") { setView((v) => ({ ...v, x: d.vx + ev.clientX - d.sx, y: d.vy + ev.clientY - d.sy })); return; }
     const p = toCanvas(ev);
     if (d.t === "draw") { d.x1 = p.x; d.y1 = p.y; setDrawBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
+    if (d.t === "marquee") { setMarquee({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
     if (d.t === "move") {
       const dx = p.x - d.sx, dy = p.y - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 3) return;
       const el = baseEls.find((e) => e.id === d.id);
       if (el?.kind === "link") return;
-      d.moved = true; setDraft(moveBy(baseEls, M, d.id, dx, dy)); return;
+      d.moved = true; setDraft(moveMany(baseEls, M, d.ids, dx, dy)); return;
     }
     if (d.t === "resize") {
       const s = d.start, dx = p.x - d.sx, dy = p.y - d.sy, r = { ...s };
@@ -221,10 +233,19 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     const d = drag.current; drag.current = null;
     if (!d) return;
     if (d.t === "draw") { setDrawBox(null); create(d.tool, d.x0, d.y0, d.x1, d.y1); return; }
+    if (d.t === "marquee") {
+      const m = marquee; setMarquee(null); if (!m) return;
+      const x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1), y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
+      const inside = els.filter((e) => e.kind !== "spacer" && e.kind !== "link").filter((e) => {
+        const b = boxOf(M, els, e.id); return b && b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1;
+      }).map((e) => e.id);
+      setSelIds((cur) => [...new Set([...cur, ...inside])]);
+      return;
+    }
     if (d.t === "move" && !d.moved) { setDraft(null); return; }
     if (draft && (d.t === "move" || d.t === "resize" || d.t === "point")) {
       const Mn = buildModel({ ...data, mapElements: draft });
-      commitEls(d.t === "move" ? reparent(draft, Mn, d.id) : draft);
+      commitEls(d.t === "move" ? d.ids.reduce((acc, id) => reparent(acc, Mn, id), draft) : draft);
     }
   };
 
@@ -254,6 +275,18 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     (Object.keys(st) as (keyof MapStyle)[]).forEach((k) => { if (st[k] === undefined || st[k] === "" || st[k] === false) delete st[k]; });
     patch(id, { style: Object.keys(st).length ? st : undefined });
   };
+  /** mesma mudança de estilo em todos os selecionados */
+  const styleMany = (ids: string[], p: Partial<MapStyle>) => {
+    const set = new Set(ids);
+    commitEls(els.map((e) => {
+      if (!set.has(e.id)) return e;
+      const st: MapStyle = { ...(e.style || {}), ...p };
+      (Object.keys(st) as (keyof MapStyle)[]).forEach((k) => { if (st[k] === undefined || st[k] === "" || st[k] === false) delete st[k]; });
+      return { ...e, style: Object.keys(st).length ? st : undefined };
+    }));
+  };
+  const selectKind = (kinds: MapElementKind[]) => setSelIds(els.filter((e) => kinds.includes(e.kind)).map((e) => e.id));
+
   const removeSel = (withCadastro: boolean) => {
     if (!selEl) return;
     const ids = [selEl.id, ...descendants(els, selEl.id)];
@@ -284,10 +317,15 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
       if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
       if (ev.key === "Escape") { setTool("select"); setLinkFrom(null); setSel(null); return; }
-      if (!sel) return;
-      if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); removeSel(false); return; }
+      if (mod && ev.key.toLowerCase() === "a") { ev.preventDefault(); setSelIds(els.filter((e) => e.kind !== "spacer").map((e) => e.id)); return; }
+      if (!selIds.length) return;
+      if (ev.key === "Delete" || ev.key === "Backspace") {
+        ev.preventDefault();
+        if (selIds.length === 1) removeSel(false); else { commitEls(removeEls(els, selIds)); setSel(null); }
+        return;
+      }
       const step = ev.shiftKey ? 10 : 2, arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-      if (arrows[ev.key] && selEl?.kind !== "link") { ev.preventDefault(); commitEls(moveBy(els, M, sel, ...arrows[ev.key])); }
+      if (arrows[ev.key]) { ev.preventDefault(); commitEls(moveMany(els, M, selIds, ...arrows[ev.key])); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -327,6 +365,15 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     }
     return e.at ? <rect key={e.id} data-hit={e.id} x={e.at[0]} y={e.at[1]} width={e.at[2]} height={e.at[3]} fill="transparent" className="cursor-move" /> : null;
   });
+
+  const multiOutline = selIds.length > 1 ? selIds.map((id) => {
+    const b = boxOf(M, els, id); if (!b) return null;
+    return <rect key={`ms-${id}`} x={b.x} y={b.y} width={b.w} height={b.h} fill="#6366f1" fillOpacity={0.06} stroke="#6366f1" strokeWidth={1.5 / view.k} pointerEvents="none" />;
+  }) : null;
+  const marqueeRect = marquee && (
+    <rect x={Math.min(marquee.x0, marquee.x1)} y={Math.min(marquee.y0, marquee.y1)} width={Math.abs(marquee.x1 - marquee.x0)} height={Math.abs(marquee.y1 - marquee.y0)}
+      fill="#6366f1" fillOpacity={0.05} stroke="#6366f1" strokeWidth={1 / view.k} strokeDasharray={`${4 / view.k} ${3 / view.k}`} pointerEvents="none" />
+  );
 
   const selection = (() => {
     if (!selEl) return null;
@@ -417,8 +464,10 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
               <rect x={M.root.box!.x} y={M.root.box!.y} width={M.root.box!.w} height={M.root.box!.h} fill="none" stroke="#e2e8f0" strokeDasharray="6 6" pointerEvents="none" />
               <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: svgHtml }} />
               <g>{hits}{freeHits}</g>
+              {multiOutline}
               {selection}
               {preview}
+              {marqueeRect}
             </g>
           </svg>
           <div className="absolute left-3 bottom-3 max-w-[70%] bg-white/95 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
@@ -428,7 +477,10 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
 
         {/* propriedades */}
         <aside className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] p-4 space-y-4 text-[12px]" aria-label="Propriedades">
-          {!selEl ? <Help /> : (
+          {selIds.length > 1 ? (
+            <MultiProperties els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
+              onRemove={() => { commitEls(removeEls(els, selIds)); setSel(null); }} onClear={() => setSel(null)} />
+          ) : !selEl ? <Help onSelectKind={selectKind} /> : (
             <Properties key={selEl.id} el={selEl} data={data} els={els} M={M}
               onPatch={(p) => patch(selEl.id, p)} onStyle={(p) => patchStyle(selEl.id, p)}
               onRename={(name, cadastro) => {
@@ -475,7 +527,63 @@ const IconBtn: React.FC<{ label: string; onClick: () => void; disabled?: boolean
     className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent">{children}</button>
 );
 
-const Help = () => (
+const SelectKindButtons: React.FC<{ onSelectKind: (k: MapElementKind[]) => void }> = ({ onSelectKind }) => (
+  <div className="grid grid-cols-2 gap-1">
+    {([["Todas as camadas", ["layer"]], ["Todos os módulos", ["box", "actor"]], ["Todos os blocos", ["block"]], ["Todas as molduras", ["zone"]], ["Todos os textos", ["text"]], ["Tudo", ["zone", "layer", "block", "box", "actor", "text", "shape"]]] as [string, MapElementKind[]][]).map(([label, kinds]) => (
+      <button key={label} onClick={() => onSelectKind(kinds)} className="h-7 px-2 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50">{label}</button>
+    ))}
+  </div>
+);
+
+const SIZES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32];
+const SizeSelect: React.FC<{ label: string; value?: number; mixed?: boolean; onChange: (v: number | undefined) => void }> = ({ label, value, mixed, onChange }) => (
+  <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600">{label}
+    <select value={mixed ? "mixed" : value ?? ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+      className="h-8 px-2 rounded-lg border border-slate-200 text-[12px] font-normal w-28" aria-label={label}>
+      {mixed && <option value="mixed" disabled>vários</option>}
+      <option value="">Padrão</option>
+      {SIZES.map((s) => <option key={s} value={s}>{s} pt</option>)}
+    </select>
+  </label>
+);
+
+const MultiProperties: React.FC<{
+  els: MapElement[]; ids: string[]; onStyle: (p: Partial<MapStyle>) => void;
+  onSelectKind: (k: MapElementKind[]) => void; onRemove: () => void; onClear: () => void;
+}> = ({ els, ids, onStyle, onSelectKind, onRemove, onClear }) => {
+  const sel = els.filter((e) => ids.includes(e.id));
+  const count = new Map<string, number>(); sel.forEach((e) => count.set(KIND_LABEL[e.kind], (count.get(KIND_LABEL[e.kind]) || 0) + 1));
+  const same = <K extends keyof MapStyle>(k: K) => { const v = sel.map((e) => e.style?.[k]); return v.every((x) => x === v[0]) ? { value: v[0], mixed: false } : { value: undefined, mixed: true }; };
+  const size = same("size"), sys = same("sysSize"), hasBoxes = sel.some((e) => e.kind === "box" || e.kind === "actor");
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">{sel.length} selecionados</span>
+        <button onClick={onClear} className="text-[10.5px] text-indigo-600 hover:underline">limpar</button>
+      </div>
+      <p className="text-[11px] text-slate-500">{[...count.entries()].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ")}</p>
+      <Section title="Fonte">
+        <SizeSelect label="Tamanho do título/nome" value={size.value as number | undefined} mixed={size.mixed} onChange={(v) => onStyle({ size: v })} />
+        {hasBoxes && <SizeSelect label="Tamanho dos sistemas" value={sys.value as number | undefined} mixed={sys.mixed} onChange={(v) => onStyle({ sysSize: v })} />}
+        <p className="text-[10.5px] text-slate-500">"Padrão" volta ao tamanho automático do mapa (igual para todas as caixas do mesmo tipo).</p>
+      </Section>
+      <Section title="Cores">
+        <ColorRow label="Fundo" value={same("fill").value as string | undefined} onChange={(v) => onStyle({ fill: v })} />
+        <ColorRow label="Borda" value={same("stroke").value as string | undefined} onChange={(v) => onStyle({ stroke: v })} />
+        <ColorRow label="Texto" value={same("color").value as string | undefined} onChange={(v) => onStyle({ color: v })} />
+      </Section>
+      <Section title="Selecionar">
+        <SelectKindButtons onSelectKind={onSelectKind} />
+      </Section>
+      <Section title="Excluir">
+        <button onClick={onRemove} className="w-full h-8 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1"><Trash2 size={12} /> Remover {sel.length} do desenho</button>
+      </Section>
+      <p className="text-[10.5px] text-slate-500">Arraste qualquer um dos selecionados para mover todos juntos; setas também movem.</p>
+    </div>
+  );
+};
+
+const Help: React.FC<{ onSelectKind: (k: MapElementKind[]) => void }> = ({ onSelectKind }) => (
   <div className="space-y-3 text-slate-600">
     <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400">Como desenhar</h3>
     <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
@@ -485,6 +593,9 @@ const Help = () => (
       <li><b>Conexão</b>: clique na origem e depois no destino; dê um rótulo se quiser.</li>
       <li>Arraste para mover, puxe os quadradinhos para redimensionar. Soltar uma caixa sobre outra camada muda o lugar dela no desenho.</li>
     </ol>
+    <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400 pt-1">Selecionar vários</h3>
+    <p className="text-[11px] leading-relaxed">Shift (ou Ctrl/Cmd) + clique soma à seleção; Shift + arrastar no fundo seleciona tudo o que estiver dentro do retângulo; Ctrl+A seleciona tudo. Com vários selecionados, mude fonte e cores de todos de uma vez.</p>
+    <SelectKindButtons onSelectKind={onSelectKind} />
     <p className="text-[11px] text-slate-500 leading-relaxed">Atalhos: Ctrl+Z desfaz, Ctrl+Shift+Z refaz, Delete remove do desenho, setas movem (Shift = 10 px), Esc cancela. Tudo grava sozinho; use <b>Salvar versão</b> antes de mudanças grandes.</p>
   </div>
 );
@@ -637,6 +748,12 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
                 </button>
               ))}
             </div>
+          )}
+          {el.kind !== "text" && el.kind !== "link" && el.kind !== "shape" && (
+            <SizeSelect label="Tamanho do título/nome" value={st.size} onChange={(v) => onStyle({ size: v })} />
+          )}
+          {(el.kind === "box" || el.kind === "actor") && (
+            <SizeSelect label="Tamanho dos sistemas" value={st.sysSize} onChange={(v) => onStyle({ sysSize: v })} />
           )}
           {el.kind === "text" && (
             <div className="flex items-center gap-2">

@@ -215,10 +215,10 @@ def test_only_admin_changes_drawing_and_versions_restore(client):
     data = admin.get("/api/landscape").json()
     data["mapElements"] = [e for e in data["mapElements"] if e["id"] != "ext" and e.get("parentId") != "ext"]
     data["mapElements"].append({"id": "nota", "kind": "text", "name": "Oi", "at": [1, 2, 30, 10],
-                                "style": {"color": "#111", "evil": "x"}, "groupId": "g_resource"})
+                                "style": {"color": "#111", "evil": "x", "size": 14, "sysSize": 6}, "groupId": "g_resource"})
     assert admin.put(f"/api/landscape?baseRevision={data['revision']}", json=data).status_code == 200
     els = {e["id"]: e for e in admin.get("/api/landscape").json()["mapElements"]}
-    assert "ext" not in els and els["nota"]["style"] == {"color": "#111"}
+    assert "ext" not in els and els["nota"]["style"] == {"color": "#111", "size": 14, "sysSize": 6}
     ed = login(client, "editor")
     cur = ed.get("/api/landscape").json()
     cur["mapElements"] = []
