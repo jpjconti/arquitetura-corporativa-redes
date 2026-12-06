@@ -117,13 +117,15 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 
 ## 5. Mapa
 
-**Estilo "diagrama técnico suave" (v2.6)** — evolução da referência aprovada em 06/12: fundo branco;
-formas da referência (cantos 10/6/4 px, contornos finos de espessura constante, molduras e caixas
-externas tracejadas, títulos em Space Grotesk 600, apoio em Inter) com **tons técnicos de aço** e
-contraste suave: camada `#f8fafc` / contorno `#aebdcc` 1,1 px; módulo `#edf2f7` / `#c5d1de` 0,9 px
-(hover `#e2e9f2`); bloco `#f1f5f9` sem contorno; barramento `#e6edf5` como as demais camadas (sem cor
-de destaque); molduras `#a3b2c3`; texto `#1f2d3d`, apoio `#66768a`; visão geral com camadas `#edf2f7`.
-Índigo `#4f46e5` só na seleção e no sistema destacado. Conexões `#5f7186` 1,3 px com seta cheia.
+**Estilo "diagrama técnico" em azul (v2.7, aprovado em 06/12)** — formas da referência (cantos 10/6/4 px,
+contornos de espessura constante, molduras e caixas externas tracejadas, títulos em Space Grotesk 600,
+apoio em Inter) com o azul em duas intensidades:
+- **Nível 0:** camadas e barramento em azul aço sólido `#3d5f8c`, borda `#213a5c` 1,4 px, títulos brancos,
+  subtítulo branco 78%.
+- **Nível 1+:** o mesmo azul transparente: camada `rgba(52,86,130,.05)` com borda `#2b4466` 1,3 px;
+  módulo `rgba(52,86,130,.12)` com borda `#4d6789` 0,9 px (hover `.20`); bloco `.05` sem contorno.
+- Textos `#1c2b40`, apoio `#5a6b82`; molduras `#4d6789` tracejadas. Índigo `#4f46e5` só na seleção.
+- Variante verde musgo testada e guardada na branch `teste-verde-musgo` (mesma estrutura).
 
 **Tipografia única (v2.3):** um tamanho para todos os títulos de camada na visão geral, um para todos os
 nomes de módulo e um para todos os nomes de sistema, no mapa inteiro (calculados uma vez pelo que cabe

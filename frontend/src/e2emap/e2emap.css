@@ -3,10 +3,10 @@
    cinza, áreas secundárias em névoa sem contorno e UMA cor de destaque (índigo) só no barramento e
    na seleção. Tokens em docs/06-design-system.md. */
 .e2e-canvas { /* tons técnicos (aço/azul-acinzentado), contraste suave */
-  /* TESTE azul técnico: nível 0 azul sólido; nível 1 o mesmo azul transparente e bem mais claro; bordas escuras */
+  /* azul técnico (v2.7): nível 0 azul sólido; nível 1 o mesmo azul transparente e bem mais claro; bordas escuras */
   --ink: #1c2b40; --muted: #5a6b82; --line: #c8d3e1; --mist: #edf2f8; --mist2: rgba(52,86,130,.12); --accent: #4f46e5;
   --l-fill: rgba(52,86,130,.05); --l-line: #2b4466; --c-fill: rgba(52,86,130,.12); --c-line: #4d6789; --c-hover: rgba(52,86,130,.2); --z-line: #4d6789;
-  --moss: #3d5f8c; --moss-line: #213a5c;
+  --moss: #3d5f8c; --moss-line: #213a5c; /* nomes históricos: cor sólida do nível 0 */
   background: #fff; touch-action: none; }
 .e2e-svg { cursor: grab; user-select: none; }
 .e2e-svg.drag { cursor: grabbing; }
@@ -97,6 +97,6 @@
 .e2e-svg .lk .lkb { fill: #fff; stroke: none; }
 .e2e-svg .lk .lkt { fill: var(--muted); font-weight: 500; }
 
-/* TESTE azul: textos claros sobre o azul sólido do nível 0 */
+/* textos claros sobre o azul sólido do nível 0 */
 .e2e-svg[data-lod=overview] .layer .ot, .e2e-svg[data-lod=overview] .layer .ot tspan { fill: #fff; }
 .e2e-svg[data-lod=overview] .layer .os { fill: rgba(255,255,255,.78); }

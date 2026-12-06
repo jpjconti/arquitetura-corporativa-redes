@@ -3,6 +3,13 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.7 — 06/12/2026
+
+### Alterado
+- Paleta do mapa em **azul técnico** aprovada pelo time: nível 0 com camadas em azul aço sólido e títulos
+  brancos; nível 1 com o mesmo azul transparente e bem mais claro; bordas mais escuras. (Variante verde
+  musgo testada na branch `teste-verde-musgo`.)
+
 ## 2.6 — 06/12/2026
 
 ### Alterado
