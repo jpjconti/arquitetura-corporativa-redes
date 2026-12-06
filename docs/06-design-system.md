@@ -117,6 +117,15 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 
 ## 5. Mapa
 
+**Estilo "diagrama impresso" (v2.5)** — referência aprovada pelo time em 06/12: fundo branco liso;
+contornos em tinta `#15171e` com espessura constante na tela (`vector-effect: non-scaling-stroke`):
+camadas 1,3 px, módulos 0,9 px a 42% de opacidade, molduras tracejadas `6 4`; cantos 10 px (camada),
+6 px (bloco), 4 px (módulo); blocos em névoa `#f1f3f8` sem contorno; caixas externas tracejadas;
+títulos em **Space Grotesk 600** (camadas, módulos, molduras, visão geral) e apoio em Inter cinza
+`#5b6270`; **uma cor de destaque** (índigo `#4f46e5`) só no barramento (elemento central, preenchido,
+texto branco), na seleção e nos sistemas destacados; conexões em tinta 1,3 px com seta cheia e rótulo
+cinza sobre fundo branco. Sistemas: pílula branca com contorno `#d9dde3` e inicial em quadrado névoa.
+
 **Tipografia única (v2.3):** um tamanho para todos os títulos de camada na visão geral, um para todos os
 nomes de módulo e um para todos os nomes de sistema, no mapa inteiro (calculados uma vez pelo que cabe
 em ~85–90% das caixas). O que não cabe quebra linha ou ganha reticências; o nome completo fica na dica.

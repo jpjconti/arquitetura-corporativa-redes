@@ -1,87 +1,96 @@
-/* Mapa — paleta sóbria: fundos claros, bordas finas e texto escuro; a cor forte (índigo)
-   fica reservada para seleção, foco e relações destacadas. Tokens em docs/06-design-system.md. */
-.e2e-canvas { background: #f8fafc radial-gradient(#e2e8f0 1px, transparent 1.2px) 0 0 / 20px 20px; touch-action: none; }
+/* Mapa — estilo "diagrama impresso" (v2.5): fundo branco, contornos em tinta fina e constante
+   (não escala com o zoom), cantos arredondados, títulos em Space Grotesk, textos de apoio em Inter
+   cinza, áreas secundárias em névoa sem contorno e UMA cor de destaque (índigo) só no barramento e
+   na seleção. Tokens em docs/06-design-system.md. */
+.e2e-canvas { --ink: #15171e; --muted: #5b6270; --line: #d9dde3; --mist: #f1f3f8; --mist2: #eef1ff; --accent: #4f46e5;
+  background: #fff; touch-action: none; }
 .e2e-svg { cursor: grab; user-select: none; }
 .e2e-svg.drag { cursor: grabbing; }
 .e2e-svg text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.e2e-svg .lt, .e2e-svg .ot, .e2e-svg .ot tspan, .e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan, .e2e-svg .zt, .e2e-svg .bt, .e2e-svg .ftx text {
+  font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif; }
 .e2e-svg .n rect.b { vector-effect: non-scaling-stroke; transition: fill .2s, stroke .2s, fill-opacity .2s; }
 
-/* zonas (Cross Domain, External Domains) */
-.e2e-svg .zone > rect.b { fill: none; stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 6 5; }
-.e2e-svg .zt { fill: #94a3b8; font-weight: 800; letter-spacing: .12em; }
-.e2e-svg .zone.top > rect.b { fill: #fff; stroke: #e2e8f0; stroke-dasharray: none; }
+/* zonas (Cross Domain, External Domains): moldura tracejada em tinta, rótulo discreto */
+.e2e-svg .zone > rect.b { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: 1; stroke-dasharray: 6 5; }
+.e2e-svg .zt { fill: var(--muted); font-weight: 600; letter-spacing: .14em; }
+.e2e-svg .zone.top > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .8; stroke-width: 1.2; stroke-dasharray: 6 4; }
 
-/* camadas (nível 1+) */
-.e2e-svg .layer > rect.b { fill: #fff; stroke: #e3e8f0; stroke-width: 1; }
-.e2e-svg .lt { fill: #1e293b; font-weight: 700; letter-spacing: -.005em; }
-.e2e-svg .lb rect { fill: #f1f5f9; } .e2e-svg .lb text { fill: #64748b; font-weight: 700; }
-.e2e-svg .block > rect.b { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1; }
-.e2e-svg .bt { fill: #7b8798; font-weight: 700; letter-spacing: .08em; }
+/* camadas: cartão branco com contorno em tinta */
+.e2e-svg .layer > rect.b { fill: #fff; stroke: var(--ink); stroke-width: 1.3; }
+.e2e-svg .lt { fill: var(--ink); font-weight: 600; letter-spacing: -.01em; }
+.e2e-svg .lb rect { fill: var(--mist); } .e2e-svg .lb text { fill: var(--muted); font-weight: 600; }
+.e2e-svg .block > rect.b { fill: var(--mist); stroke: none; }
+.e2e-svg .bt { fill: var(--muted); font-weight: 600; letter-spacing: .1em; }
 
-/* componentes */
-.e2e-svg .cap > rect.b { fill: #f5f7fb; stroke: #dde4ee; stroke-width: 1; }
-.e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: #263548; font-weight: 600; }
-.e2e-svg .cap .tl { fill: #334155; font-weight: 700; }
-.e2e-svg .cap.actor > rect.b { fill: #f4f6f9; stroke: #dbe1ea; }
-.e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: #334155; font-weight: 600; }
-.e2e-svg .cap.open > rect.b { fill: #fff; stroke: #dde4ee; }
-.e2e-svg .cap.open.vert .lbl, .e2e-svg .cap.open.vert .lbl tspan { fill: #1e3a5f; }
-.e2e-svg .cap.spine > rect.b { fill: #f5f6fc; stroke: #dfe3f3; }
-.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan { fill: #3f4a7a; font-weight: 600; }
+/* módulos: caixa branca, contorno fino em tinta */
+.e2e-svg .cap > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .42; stroke-width: .9; }
+.e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: var(--ink); font-weight: 500; }
+.e2e-svg .cap .tl { fill: var(--ink); font-weight: 600; }
+.e2e-svg .cap.actor > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .55; stroke-dasharray: 4 3; }
+.e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: var(--ink); font-weight: 500; }
+.e2e-svg .cap.open > rect.b { fill: #fff; }
+.e2e-svg .cap.open.vert .lbl, .e2e-svg .cap.open.vert .lbl tspan { fill: var(--ink); }
+/* barramento: o elemento central, em cor de destaque com texto branco */
+.e2e-svg .cap.spine > rect.b { fill: var(--accent); stroke: none; }
+.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: #fff; font-weight: 600; }
+.e2e-svg .cap.spine.open > rect.b { fill: var(--mist2); stroke: var(--accent); stroke-width: 1.3; }
+.e2e-svg .cap.spine.open .lbl, .e2e-svg .cap.spine.open .lbl tspan, .e2e-svg .cap.spine.open .tl { fill: var(--accent); }
 
 /* interação */
 .e2e-svg .n { cursor: pointer; }
-.e2e-svg .layer:hover > rect.b { stroke: #c3cbe8; }
-.e2e-svg .cap:not(.open):hover > rect.b { fill: #edf1f8; stroke: #b9c6db; }
-.e2e-svg .n.sel > rect.b { stroke: #4f46e5 !important; stroke-opacity: 1 !important; stroke-width: 2 !important; stroke-dasharray: none !important; }
+.e2e-svg .layer:hover > rect.b { stroke: var(--accent); }
+.e2e-svg .cap:not(.open):not(.spine):hover > rect.b { fill: var(--mist); }
+.e2e-svg .n.sel > rect.b { stroke: var(--accent) !important; stroke-opacity: 1 !important; stroke-width: 2.2 !important; stroke-dasharray: none !important; }
 
-/* visão geral (nível 0): cartões claros com título escuro */
+/* visão geral (nível 0): mesmos cartões em tinta, títulos grandes */
 .e2e-svg .ov { display: none; }
-.e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: #1e293b; font-weight: 700; letter-spacing: -.01em; }
-.e2e-svg .ov .os { fill: #8391a5; font-weight: 500; }
+.e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: var(--ink); font-weight: 600; letter-spacing: -.015em; }
+.e2e-svg .ov .os { fill: var(--muted); font-weight: 400; }
 .e2e-svg[data-lod=overview] .ov { display: inline; }
-.e2e-svg[data-lod=overview] .layer > rect.b { fill: #f7f8fc; stroke: #e1e5ef; stroke-width: 1; }
-.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: #f1f3fa; stroke: #b8c2e0; }
-.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #eef1f5; stroke: #d8dee8; }
-.e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: #334155; }
-.e2e-svg[data-lod=overview] .zone.top .os { fill: #8391a5; }
+.e2e-svg[data-lod=overview] .layer > rect.b { fill: #fff; stroke: var(--ink); stroke-width: 1.4; }
+.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: var(--mist); }
+.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #fff; stroke: var(--ink); stroke-dasharray: 6 4; }
+.e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: var(--ink); }
+.e2e-svg[data-lod=overview] .zone.top .os { fill: var(--muted); }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
 .e2e-svg[data-lod=overview] .bt { display: none; }
 .e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
-.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: #f1f2fa; stroke: #dde1f0; }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--accent); stroke: none; }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
-.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #3f4a7a; }
+.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #fff; }
 
 /* sistemas (nível 2): todos os componentes no mesmo padrão — título no canto, sistemas abaixo */
-.e2e-svg .cap .emp { display: none; fill: #94a3b8; font-weight: 600; font-style: italic; }
+.e2e-svg .cap .emp { display: none; fill: var(--muted); font-weight: 400; font-style: italic; }
 .e2e-svg[data-level="2"] .cap:not(.open):not(.vert):not(.actor):not(.spine) .lbl { display: none; }
 .e2e-svg[data-level="2"] .cap:not(.open):not(.vert):not(.actor):not(.spine) .tl,
 .e2e-svg[data-level="2"] .cap:not(.open) .emp { display: inline; }
-.e2e-svg[data-level="2"] .cap.none:not(.actor):not(.spine) > rect.b { fill: #fbfcfe; stroke-dasharray: 3 2; }
+.e2e-svg[data-level="2"] .cap.none:not(.actor):not(.spine) > rect.b { fill: #fff; stroke-opacity: .45; stroke-dasharray: 3 2; }
 .e2e-svg .cap .chips, .e2e-svg .cap .tl { display: none; }
 .e2e-svg .cap.open .chips, .e2e-svg .cap.open .tl { display: inline; }
 .e2e-svg .cap.open:not(.vert) .lbl { display: none; }
-.e2e-svg .chip > rect.cb { fill: #fff; stroke: #e2e8f0; stroke-width: .4; }
-.e2e-svg .chip text { fill: #334155; font-weight: 500; }
-.e2e-svg .chip .avt { fill: #fff; font-weight: 800; }
-.e2e-svg .chip.hl > rect.cb { fill: #4f46e5; stroke: #4338ca; }
+.e2e-svg .chip > rect.cb { fill: #fff; stroke: var(--line); stroke-width: .45; }
+.e2e-svg .chip > rect:not(.cb) { fill: var(--mist) !important; }
+.e2e-svg .chip text { fill: var(--ink); font-weight: 500; }
+.e2e-svg .chip .avt { fill: var(--muted); font-weight: 600; }
+.e2e-svg .chip.hl > rect.cb { fill: var(--accent); stroke: var(--accent); }
 .e2e-svg .chip.hl text:not(.avt) { fill: #fff; }
 
 .e2e-svg.focusing .n:not(.rel):not(.sel) { opacity: .25; }
 .e2e-svg .chip { cursor: pointer; }
-.e2e-svg .chip:hover > rect.cb { stroke: #818cf8; }
+.e2e-svg .chip:hover > rect.cb { stroke: var(--accent); }
 
 /* camada no estilo "barra": faixa estreita, título girado à esquerda */
-.e2e-svg .layer.bar > rect.b { fill: #f1f5ff; stroke: #c7d2fe; }
-.e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: #3730a3; }
-.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: #e8ecff; }
-.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: #3730a3; }
+.e2e-svg .layer.bar > rect.b { fill: var(--accent); stroke: none; }
+.e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: #fff; }
+.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--accent); stroke: none; }
+.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: #fff; }
 .e2e-svg[data-lod=overview] .lt-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .e2e-svg .n rect.b { transition: none; } }
 
 /* Editor do desenho (RF-150): cor de texto escolhida, conexões e elementos livres */
 .e2e-svg .cst > text, .e2e-svg .cst > text tspan, .e2e-svg .cst > .lbl text, .e2e-svg .cst > .lbl text tspan,
 .e2e-svg .cst > g > text, .e2e-svg .cst .ot, .e2e-svg .cst .ot tspan { fill: var(--fc) !important; }
-.e2e-svg .lk .lkb { fill: #fff; stroke: #cbd5e1; stroke-width: .6; }
-.e2e-svg .lk .lkt { fill: #475569; font-weight: 700; }
+.e2e-svg .lk .lkb { fill: #fff; stroke: none; }
+.e2e-svg .lk .lkt { fill: var(--muted); font-weight: 500; }

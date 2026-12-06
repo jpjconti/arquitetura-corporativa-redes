@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 2.4 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 04/12/2026 · **Versão:** 2.5 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 

@@ -3,6 +3,14 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.5 — 06/12/2026
+
+### Alterado
+- Mapa no estilo **"diagrama impresso"** (referência do time): fundo branco, contornos finos em tinta com
+  espessura constante, cantos mais arredondados, blocos em névoa sem contorno, títulos em Space Grotesk,
+  textos de apoio em cinza, domínios externos tracejados e uma única cor de destaque (índigo) no
+  barramento e na seleção. Layout, camadas e caixas inalterados.
+
 ## 2.4 — 04/12/2026
 
 ### Adicionado

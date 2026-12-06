@@ -402,7 +402,7 @@ const withColor = (html: string, st?: MapStyle) =>
 function drawNode(n: MapNode) { return withColor(drawNodeBase(n), n.style); }
 
 function drawNodeBase(n: MapNode) {
-  const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? 3 : n.kind === "block" ? 4 : 8;
+  const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? (n.spine ? 6 : 4) : n.kind === "block" ? 6 : n.kind === "zone" ? 12 : 10;
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"${rectStyle(n.style)}/>`;
   if (n.kind === "zone") {
     // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
@@ -468,7 +468,7 @@ const markerId = (c: string) => "ah-" + c.replace(/[^a-z0-9]/gi, "");
 export function markerDefs(colors: string[]) {
   return `<defs>${[...new Set(colors)].map((c) => `<marker id="${markerId(c)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${esc(c)}"/></marker>`).join("")}</defs>`;
 }
-const LINK_C = "#64748b", SHAPE_C = "#94a3b8", TEXT_C = "#334155";
+const LINK_C = "#15171e", SHAPE_C = "#5b6270", TEXT_C = "#15171e";
 
 export function drawLine(x1: number, y1: number, x2: number, y2: number, st: MapStyle | undefined, arrowDefault: "end" | "none", cls = "") {
   const c = st?.stroke || LINK_C, ar = st?.arrow || arrowDefault;
