@@ -3,8 +3,10 @@
    cinza, áreas secundárias em névoa sem contorno e UMA cor de destaque (índigo) só no barramento e
    na seleção. Tokens em docs/06-design-system.md. */
 .e2e-canvas { /* tons técnicos (aço/azul-acinzentado), contraste suave */
-  --ink: #1f2d3d; --muted: #66768a; --line: #d3dce6; --mist: #eef3f8; --mist2: #e6edf5; --accent: #4f46e5;
-  --l-fill: #f8fafc; --l-line: #aebdcc; --c-fill: #edf2f7; --c-line: #c5d1de; --c-hover: #e2e9f2; --z-line: #a3b2c3;
+  /* TESTE azul técnico: nível 0 azul sólido; nível 1 o mesmo azul transparente e bem mais claro; bordas escuras */
+  --ink: #1c2b40; --muted: #5a6b82; --line: #c8d3e1; --mist: #edf2f8; --mist2: rgba(52,86,130,.12); --accent: #4f46e5;
+  --l-fill: rgba(52,86,130,.05); --l-line: #2b4466; --c-fill: rgba(52,86,130,.12); --c-line: #4d6789; --c-hover: rgba(52,86,130,.2); --z-line: #4d6789;
+  --moss: #3d5f8c; --moss-line: #213a5c;
   background: #fff; touch-action: none; }
 .e2e-svg { cursor: grab; user-select: none; }
 .e2e-svg.drag { cursor: grabbing; }
@@ -19,10 +21,10 @@
 .e2e-svg .zone.top > rect.b { fill: var(--l-fill); stroke: var(--z-line); stroke-width: 1.1; stroke-dasharray: 6 4; }
 
 /* camadas: cartão branco com contorno em tinta */
-.e2e-svg .layer > rect.b { fill: var(--l-fill); stroke: var(--l-line); stroke-width: 1.1; }
+.e2e-svg .layer > rect.b { fill: var(--l-fill); stroke: var(--l-line); stroke-width: 1.3; }
 .e2e-svg .lt { fill: var(--ink); font-weight: 600; letter-spacing: -.01em; }
 .e2e-svg .lb rect { fill: var(--mist); } .e2e-svg .lb text { fill: var(--muted); font-weight: 600; }
-.e2e-svg .block > rect.b { fill: #f1f5f9; stroke: none; }
+.e2e-svg .block > rect.b { fill: rgba(52,86,130,.05); stroke: none; }
 .e2e-svg .bt { fill: var(--muted); font-weight: 600; letter-spacing: .1em; }
 
 /* módulos: caixa branca, contorno fino em tinta */
@@ -48,8 +50,8 @@
 .e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: var(--ink); font-weight: 600; letter-spacing: -.015em; }
 .e2e-svg .ov .os { fill: var(--muted); font-weight: 400; }
 .e2e-svg[data-lod=overview] .ov { display: inline; }
-.e2e-svg[data-lod=overview] .layer > rect.b { fill: var(--c-fill); stroke: var(--l-line); stroke-width: 1.1; }
-.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: var(--c-hover); }
+.e2e-svg[data-lod=overview] .layer > rect.b { fill: var(--moss); stroke: var(--moss-line); stroke-width: 1.4; }
+.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: #34557f; }
 .e2e-svg[data-lod=overview] .zone.top > rect.b { fill: var(--l-fill); stroke: var(--z-line); stroke-dasharray: 6 4; }
 .e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: var(--ink); }
 .e2e-svg[data-lod=overview] .zone.top .os { fill: var(--muted); }
@@ -57,9 +59,9 @@
 .e2e-svg[data-lod=overview] .bt { display: none; }
 .e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
-.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--mist2); stroke: var(--l-line); }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--moss); stroke: var(--moss-line); }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
-.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: var(--ink); }
+.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #fff; }
 
 /* sistemas (nível 2): todos os componentes no mesmo padrão — título no canto, sistemas abaixo */
 .e2e-svg .cap .emp { display: none; fill: var(--muted); font-weight: 400; font-style: italic; }
@@ -94,3 +96,7 @@
 .e2e-svg .cst > g > text, .e2e-svg .cst .ot, .e2e-svg .cst .ot tspan { fill: var(--fc) !important; }
 .e2e-svg .lk .lkb { fill: #fff; stroke: none; }
 .e2e-svg .lk .lkt { fill: var(--muted); font-weight: 500; }
+
+/* TESTE azul: textos claros sobre o azul sólido do nível 0 */
+.e2e-svg[data-lod=overview] .layer .ot, .e2e-svg[data-lod=overview] .layer .ot tspan { fill: #fff; }
+.e2e-svg[data-lod=overview] .layer .os { fill: rgba(255,255,255,.78); }
