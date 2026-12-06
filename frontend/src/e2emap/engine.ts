@@ -468,7 +468,7 @@ const markerId = (c: string) => "ah-" + c.replace(/[^a-z0-9]/gi, "");
 export function markerDefs(colors: string[]) {
   return `<defs>${[...new Set(colors)].map((c) => `<marker id="${markerId(c)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${esc(c)}"/></marker>`).join("")}</defs>`;
 }
-const LINK_C = "#15171e", SHAPE_C = "#5b6270", TEXT_C = "#15171e";
+const LINK_C = "#5f7186", SHAPE_C = "#8a9bb0", TEXT_C = "#1f2d3d";
 
 export function drawLine(x1: number, y1: number, x2: number, y2: number, st: MapStyle | undefined, arrowDefault: "end" | "none", cls = "") {
   const c = st?.stroke || LINK_C, ar = st?.arrow || arrowDefault;

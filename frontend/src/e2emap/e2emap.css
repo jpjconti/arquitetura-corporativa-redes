@@ -2,7 +2,9 @@
    (não escala com o zoom), cantos arredondados, títulos em Space Grotesk, textos de apoio em Inter
    cinza, áreas secundárias em névoa sem contorno e UMA cor de destaque (índigo) só no barramento e
    na seleção. Tokens em docs/06-design-system.md. */
-.e2e-canvas { --ink: #15171e; --muted: #5b6270; --line: #d9dde3; --mist: #f1f3f8; --mist2: #eef1ff; --accent: #4f46e5;
+.e2e-canvas { /* tons técnicos (aço/azul-acinzentado), contraste suave */
+  --ink: #1f2d3d; --muted: #66768a; --line: #d3dce6; --mist: #eef3f8; --mist2: #e6edf5; --accent: #4f46e5;
+  --l-fill: #f8fafc; --l-line: #aebdcc; --c-fill: #edf2f7; --c-line: #c5d1de; --c-hover: #e2e9f2; --z-line: #a3b2c3;
   background: #fff; touch-action: none; }
 .e2e-svg { cursor: grab; user-select: none; }
 .e2e-svg.drag { cursor: grabbing; }
@@ -12,61 +14,59 @@
 .e2e-svg .n rect.b { vector-effect: non-scaling-stroke; transition: fill .2s, stroke .2s, fill-opacity .2s; }
 
 /* zonas (Cross Domain, External Domains): moldura tracejada em tinta, rótulo discreto */
-.e2e-svg .zone > rect.b { fill: none; stroke: var(--ink); stroke-opacity: .55; stroke-width: 1; stroke-dasharray: 6 5; }
+.e2e-svg .zone > rect.b { fill: none; stroke: var(--z-line); stroke-width: 1; stroke-dasharray: 6 5; }
 .e2e-svg .zt { fill: var(--muted); font-weight: 600; letter-spacing: .14em; }
-.e2e-svg .zone.top > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .8; stroke-width: 1.2; stroke-dasharray: 6 4; }
+.e2e-svg .zone.top > rect.b { fill: var(--l-fill); stroke: var(--z-line); stroke-width: 1.1; stroke-dasharray: 6 4; }
 
 /* camadas: cartão branco com contorno em tinta */
-.e2e-svg .layer > rect.b { fill: #fff; stroke: var(--ink); stroke-width: 1.3; }
+.e2e-svg .layer > rect.b { fill: var(--l-fill); stroke: var(--l-line); stroke-width: 1.1; }
 .e2e-svg .lt { fill: var(--ink); font-weight: 600; letter-spacing: -.01em; }
 .e2e-svg .lb rect { fill: var(--mist); } .e2e-svg .lb text { fill: var(--muted); font-weight: 600; }
-.e2e-svg .block > rect.b { fill: var(--mist); stroke: none; }
+.e2e-svg .block > rect.b { fill: #f1f5f9; stroke: none; }
 .e2e-svg .bt { fill: var(--muted); font-weight: 600; letter-spacing: .1em; }
 
 /* módulos: caixa branca, contorno fino em tinta */
-.e2e-svg .cap > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .42; stroke-width: .9; }
+.e2e-svg .cap > rect.b { fill: var(--c-fill); stroke: var(--c-line); stroke-width: .9; }
 .e2e-svg .cap .lbl, .e2e-svg .cap .lbl tspan { fill: var(--ink); font-weight: 500; }
 .e2e-svg .cap .tl { fill: var(--ink); font-weight: 600; }
-.e2e-svg .cap.actor > rect.b { fill: #fff; stroke: var(--ink); stroke-opacity: .55; stroke-dasharray: 4 3; }
+.e2e-svg .cap.actor > rect.b { fill: #fff; stroke: var(--z-line); stroke-dasharray: 4 3; }
 .e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: var(--ink); font-weight: 500; }
-.e2e-svg .cap.open > rect.b { fill: #fff; }
+.e2e-svg .cap.open > rect.b { fill: #fff; stroke: var(--c-line); }
 .e2e-svg .cap.open.vert .lbl, .e2e-svg .cap.open.vert .lbl tspan { fill: var(--ink); }
 /* barramento: o elemento central, em cor de destaque com texto branco */
-.e2e-svg .cap.spine > rect.b { fill: var(--accent); stroke: none; }
-.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: #fff; font-weight: 600; }
-.e2e-svg .cap.spine.open > rect.b { fill: var(--mist2); stroke: var(--accent); stroke-width: 1.3; }
-.e2e-svg .cap.spine.open .lbl, .e2e-svg .cap.spine.open .lbl tspan, .e2e-svg .cap.spine.open .tl { fill: var(--accent); }
+.e2e-svg .cap.spine > rect.b { fill: var(--mist2); stroke: var(--l-line); stroke-width: 1.1; }
+.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: var(--ink); font-weight: 600; }
 
 /* interação */
 .e2e-svg .n { cursor: pointer; }
-.e2e-svg .layer:hover > rect.b { stroke: var(--accent); }
-.e2e-svg .cap:not(.open):not(.spine):hover > rect.b { fill: var(--mist); }
-.e2e-svg .n.sel > rect.b { stroke: var(--accent) !important; stroke-opacity: 1 !important; stroke-width: 2.2 !important; stroke-dasharray: none !important; }
+.e2e-svg .layer:hover > rect.b { stroke: #8fa1b5; }
+.e2e-svg .cap:not(.open):not(.spine):hover > rect.b { fill: var(--c-hover); stroke: #a9b8c8; }
+.e2e-svg .n.sel > rect.b { stroke: var(--accent) !important; stroke-opacity: .9 !important; stroke-width: 1.8 !important; stroke-dasharray: none !important; }
 
 /* visão geral (nível 0): mesmos cartões em tinta, títulos grandes */
 .e2e-svg .ov { display: none; }
 .e2e-svg .ov .ot, .e2e-svg .ov .ot tspan { fill: var(--ink); font-weight: 600; letter-spacing: -.015em; }
 .e2e-svg .ov .os { fill: var(--muted); font-weight: 400; }
 .e2e-svg[data-lod=overview] .ov { display: inline; }
-.e2e-svg[data-lod=overview] .layer > rect.b { fill: #fff; stroke: var(--ink); stroke-width: 1.4; }
-.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: var(--mist); }
-.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: #fff; stroke: var(--ink); stroke-dasharray: 6 4; }
+.e2e-svg[data-lod=overview] .layer > rect.b { fill: var(--c-fill); stroke: var(--l-line); stroke-width: 1.1; }
+.e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: var(--c-hover); }
+.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: var(--l-fill); stroke: var(--z-line); stroke-dasharray: 6 4; }
 .e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: var(--ink); }
 .e2e-svg[data-lod=overview] .zone.top .os { fill: var(--muted); }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
 .e2e-svg[data-lod=overview] .bt { display: none; }
 .e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
-.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--accent); stroke: none; }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--mist2); stroke: var(--l-line); }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
-.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: #fff; }
+.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: var(--ink); }
 
 /* sistemas (nível 2): todos os componentes no mesmo padrão — título no canto, sistemas abaixo */
 .e2e-svg .cap .emp { display: none; fill: var(--muted); font-weight: 400; font-style: italic; }
 .e2e-svg[data-level="2"] .cap:not(.open):not(.vert):not(.actor):not(.spine) .lbl { display: none; }
 .e2e-svg[data-level="2"] .cap:not(.open):not(.vert):not(.actor):not(.spine) .tl,
 .e2e-svg[data-level="2"] .cap:not(.open) .emp { display: inline; }
-.e2e-svg[data-level="2"] .cap.none:not(.actor):not(.spine) > rect.b { fill: #fff; stroke-opacity: .45; stroke-dasharray: 3 2; }
+.e2e-svg[data-level="2"] .cap.none:not(.actor):not(.spine) > rect.b { fill: #fafbfd; stroke: var(--line); stroke-dasharray: 3 2; }
 .e2e-svg .cap .chips, .e2e-svg .cap .tl { display: none; }
 .e2e-svg .cap.open .chips, .e2e-svg .cap.open .tl { display: inline; }
 .e2e-svg .cap.open:not(.vert) .lbl { display: none; }
@@ -82,10 +82,10 @@
 .e2e-svg .chip:hover > rect.cb { stroke: var(--accent); }
 
 /* camada no estilo "barra": faixa estreita, título girado à esquerda */
-.e2e-svg .layer.bar > rect.b { fill: var(--accent); stroke: none; }
-.e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: #fff; }
-.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--accent); stroke: none; }
-.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: #fff; }
+.e2e-svg .layer.bar > rect.b { fill: var(--mist2); stroke: var(--l-line); }
+.e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: var(--ink); }
+.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--mist2); stroke: var(--l-line); }
+.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: var(--ink); }
 .e2e-svg[data-lod=overview] .lt-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .e2e-svg .n rect.b { transition: none; } }
 

@@ -3,6 +3,12 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.6 — 06/12/2026
+
+### Alterado
+- Mapa mais suave e com **tons técnicos** (aço/azul-acinzentado) nos fundos de camadas, módulos e blocos;
+  contornos mais claros; o barramento deixou de ser destacado em azul e segue o padrão das camadas.
+
 ## 2.5 — 06/12/2026
 
 ### Alterado
