@@ -1,6 +1,6 @@
 /* Mapa — estilo "blueprint" (v2.8): fundo branco com grade de pontos, contornos nítidos de espessura
-   constante, azul de engenharia em três intensidades e texto escuro de alto contraste. O barramento é
-   o único elemento sólido; laranja só na seleção. Tokens em docs/06-design-system.md (seção 5).
+   constante, azul de engenharia em três intensidades e texto escuro de alto contraste. Nenhum
+   elemento em cor sólida (v2.9: barramento e domínios externos no tom das camadas); laranja só na seleção. Tokens em docs/06-design-system.md (seção 5).
    Cores do Modo desenho chegam como variáveis no grupo do elemento: --sf/--ss/--fc (nível 1+),
    --of/--os/--oc (nível 0) e --cf/--cc (etiquetas de sistema, nível 2). */
 .e2e-canvas {
@@ -11,8 +11,8 @@
   --l-fill: #ffffff; --l-line: #9fb2cc; --l-ink: #0f2547;
   --b-fill: #f3f6fb; --b-ink: #5b6b82;
   --c-fill: #edf3fe; --c-line: #a9c0e6; --c-ink: #13325f; --c-hover: #dde9fd; --c-hline: #3b6fd8;
-  /* barramento e destaque */
-  --spine: #1e4fb8; --spine-line: #173f94; --sel: #ea580c;
+  /* destaque: só a seleção */
+  --sel: #ea580c;
   --z-line: #9aa9bf;
   background: #ffffff radial-gradient(#e3e8f0 1px, transparent 1.3px) 0 0 / 22px 22px;
   touch-action: none;
@@ -44,9 +44,9 @@
 .e2e-svg .cap.actor > rect.b { fill: var(--sf, #fff); stroke: var(--ss, var(--z-line)); stroke-dasharray: 4 3; }
 .e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: var(--fc, var(--text)); font-weight: 500; }
 .e2e-svg .cap.open > rect.b { fill: var(--sf, #fff); stroke: var(--ss, var(--c-line)); }
-/* barramento: o único elemento sólido do mapa, em todos os níveis */
-.e2e-svg .cap.spine > rect.b { fill: var(--sf, var(--spine)); stroke: var(--ss, var(--spine-line)); stroke-width: 1.2; }
-.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: var(--fc, #fff); font-weight: 600; letter-spacing: .02em; }
+/* barramento: mesmo tom das camadas (v2.9, sem destaque) */
+.e2e-svg .cap.spine > rect.b { fill: var(--sf, var(--l0-fill)); stroke: var(--ss, var(--l0-line)); stroke-width: 1.2; }
+.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: var(--fc, var(--l0-ink)); font-weight: 600; letter-spacing: .02em; }
 
 /* interação */
 .e2e-svg .n { cursor: pointer; }
@@ -62,16 +62,18 @@
 .e2e-svg[data-lod=overview] .ov { display: inline; }
 .e2e-svg[data-lod=overview] .layer > rect.b { fill: var(--of, var(--l0-fill)); stroke: var(--os, var(--l0-line)); stroke-width: 1.3; }
 .e2e-svg[data-lod=overview] .layer:hover > rect.b { fill: var(--of, var(--l0-hover)); stroke: var(--c-hline); }
-.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: var(--of, #fff); stroke: var(--os, var(--z-line)); }
-.e2e-svg[data-lod=overview] .zone.top .ot, .e2e-svg[data-lod=overview] .zone.top .ot tspan { fill: var(--oc, var(--text)); font-weight: 600; }
-.e2e-svg[data-lod=overview] .zone.top .os { fill: var(--oc, var(--muted)); }
+/* domínios externos (zona com caixas) no nível 0: cartão igual ao das camadas */
+.e2e-svg[data-lod=overview] .zone.top > rect.b { fill: var(--of, var(--l0-fill)); stroke: var(--os, var(--l0-line)); stroke-width: 1.3; stroke-dasharray: none; }
+.e2e-svg[data-lod=overview] .zone.top:hover > rect.b { fill: var(--of, var(--l0-hover)); stroke: var(--c-hline); }
+.e2e-svg[data-lod=overview] .zone.top > .zt { display: none; }
 .e2e-svg[data-lod=overview] .lt, .e2e-svg[data-lod=overview] .lb, .e2e-svg[data-lod=overview] .zt,
 .e2e-svg[data-lod=overview] .bt { display: none; }
 .e2e-svg[data-lod=overview] .block, .e2e-svg[data-lod=overview] .cap:not(.spine) { display: none; }
 .e2e-svg[data-lod=overview] .zone:not(.top) > .zt { display: inline; }
-.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--of, var(--spine)); stroke: var(--os, var(--spine-line)); }
+.e2e-svg[data-lod=overview] .cap.spine > rect.b { fill: var(--of, var(--l0-fill)); stroke: var(--os, var(--l0-line)); stroke-width: 1.3; }
+.e2e-svg[data-lod=overview] .cap.spine:hover > rect.b { fill: var(--of, var(--l0-hover)); stroke: var(--c-hline); }
 .e2e-svg[data-lod=overview] .cap.spine .vl, .e2e-svg[data-lod=overview] .cap.spine .tl { display: none; }
-.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: var(--oc, #fff); }
+.e2e-svg[data-lod=overview] .cap.spine .ot, .e2e-svg[data-lod=overview] .cap.spine .ot tspan { fill: var(--oc, var(--l0-ink)); }
 
 /* sistemas (nível 2): título no canto, etiquetas abaixo */
 .e2e-svg .cap .emp { display: none; fill: var(--faint); font-weight: 500; font-style: italic; }
@@ -93,8 +95,8 @@
 /* camada no estilo "barra": faixa estreita, título girado à esquerda */
 .e2e-svg .layer.bar > rect.b { fill: var(--sf, var(--c-fill)); stroke: var(--ss, var(--l-line)); }
 .e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: var(--fc, var(--l-ink)); }
-.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--of, var(--spine)); stroke: var(--os, var(--spine-line)); }
-.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: var(--oc, #fff); }
+.e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--of, var(--l0-fill)); stroke: var(--os, var(--l0-line)); }
+.e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: var(--oc, var(--l0-ink)); }
 .e2e-svg[data-lod=overview] .lt-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .e2e-svg .n rect.b { transition: none; } }
 

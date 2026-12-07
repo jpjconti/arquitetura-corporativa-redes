@@ -128,7 +128,7 @@ def parse_style(v: str) -> dict[str, Any] | None:
             nums = [_num(x) for x in val.split(",")]
             if len(nums) == 4 and all(n is not None for n in nums):
                 out[k] = nums
-        elif k in ("dashed", "bold"):
+        elif k in ("dashed", "bold", "locked"):
             out[k] = val.lower() in ("1", "true", "sim", "yes")
         elif k in ("size", "sysSize", "ovSize"):
             n = _num(val)

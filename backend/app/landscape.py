@@ -141,7 +141,9 @@ def _at(v: Any) -> list[float] | None:
 
 STYLE_KEYS = {"fill", "stroke", "color", "shape", "dashed", "arrow", "size", "sysSize", "bold", "points", "align",
               # RF-158: aparência por nível (0 = camadas; 2 = etiquetas de sistema)
-              "ovFill", "ovStroke", "ovColor", "ovSize", "sysFill", "sysColor"}
+              "ovFill", "ovStroke", "ovColor", "ovSize", "sysFill", "sysColor",
+              # RF-172/RF-174: conexão em cotovelo e elemento travado
+              "route", "locked"}
 
 
 def clean_style(v: Any) -> dict[str, Any] | None:

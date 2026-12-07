@@ -3,6 +3,25 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.9 — 07/12/2026
+
+### Alterado
+- Barramento (Integration Layer) e External Domains no **mesmo tom das demais camadas**; nenhum elemento
+  em cor sólida (RF-167). External Domains volta a ser um cartão no nível 0 mesmo depois de editado no Modo
+  desenho.
+- Nível 0: a **descrição** da camada aparece na caixa; quantidade de componentes e sistemas vai para a dica
+  ao passar o mouse (RF-168).
+- Títulos de camada, bloco e moldura limitados ao espaço acima das caixas: tamanhos grandes escolhidos no
+  Modo desenho não passam mais por cima dos módulos (RF-169). Título dos módulos abertos com tamanho único.
+
+### Adicionado
+- **Modo desenho no estilo draw.io / Excalidraw** (RF-170 a RF-176): nível Auto pelo zoom e "Entrar";
+  copiar/colar/duplicar; alinhar, distribuir, mesma largura/altura; guias inteligentes; duplo clique edita o
+  nome no lugar; menu do botão direito; atalhos de ferramenta; espaço para navegar; travar; painel Estrutura
+  com busca; minimapa; conexões em cotovelo.
+- **Exportar** draw.io (.drawio), SVG, PNG e JSON; **importar** draw.io (também compactado) e JSON.
+- `Map Style`: `route=orth`, `locked=1`.
+
 ## 2.8 — 07/12/2026
 
 ### Alterado

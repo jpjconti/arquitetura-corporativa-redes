@@ -9,7 +9,7 @@ Monolito: **FastAPI** (API + frontend React estático) e **PostgreSQL**, em cont
 com Neon (produção atual). Sucessor do portal em Firebase
 ([jpjconti/arquietetura-corporativa](https://github.com/jpjconti/arquietetura-corporativa)).
 
-**Estado atual:** versão 2.8 (cadastro por planilha que desenha o mapa; Modo desenho nos três níveis).
+**Estado atual:** versão 2.9 (cadastro por planilha que desenha o mapa; Modo desenho estilo draw.io com exportação e importação).
 Detalhes em [`docs/STATUS.md`](docs/STATUS.md) e histórico em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Subir em 1 minuto

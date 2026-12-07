@@ -241,3 +241,5 @@ def test_level_styles_round_trip():
                   "sysColor": "#7c2d12", "fill": "#eef"}
     assert sheet.parse_style(sheet.format_style(st)) == st
     assert clean_style({**st, "ovStroke": "#123456", "bogus": "x"}) == {**st, "ovStroke": "#123456"}
+    lk = sheet.parse_style("route=orth; locked=1; arrow=both")
+    assert lk == {"route": "orth", "locked": True, "arrow": "both"} and clean_style(lk) == lk

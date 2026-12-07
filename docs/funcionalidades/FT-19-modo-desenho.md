@@ -1,6 +1,6 @@
 # FT-19 · Modo desenho (editor visual do mapa)
 
-**Status:** implementado (v2.2; níveis na v2.8) · **Requisitos:** RF-150 a RF-158 · **Perfis:** admin
+**Status:** implementado (v2.2; níveis na v2.8; editor estilo draw.io na v2.9) · **Requisitos:** RF-150 a RF-158, RF-170 a RF-176 · **Perfis:** admin
 
 ## Objetivo
 Permitir que o administrador desenhe e mantenha o mapa sem planilha: camadas, depois módulos, depois
@@ -32,6 +32,23 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
   módulos (também valem no 2); no 2, os módulos abertos com as etiquetas, com fundo, texto e fonte dos
   sistemas. Textos, formas e conexões são iguais em todos os níveis. No nível 0 só camadas, molduras e
   barramento podem ser selecionados.
+- **Editor no estilo draw.io / Excalidraw** (v2.9, RF-170 a RF-176), com o diferencial do zoom semântico:
+  - **Auto** no seletor de nível: o zoom troca o nível (camadas → componentes → sistemas); **Entrar**
+    (painel, menu ou Shift+2) aproxima até o elemento; Shift+1 enquadra tudo.
+  - Copiar / recortar / colar / duplicar (Ctrl C/X/V/D), com filhos e conexões internas; a cópia de uma
+    camada não leva a ligação com a camada do cadastro.
+  - Alinhar (esquerda, centro, direita, topo, meio, base), distribuir, mesma largura/altura; guias
+    inteligentes rosa ao arrastar (ímã na barra; Alt desliga na hora).
+  - Duplo clique edita o nome no próprio desenho (no fundo, cria um texto); F2/Enter renomeia.
+  - Menu do botão direito; atalhos de ferramenta V, 1–4, T, R, O, L, A, C; espaço + arrastar ou botão do
+    meio navegam.
+  - Travar (Ctrl+Shift+L): não move nem redimensiona. Painel **Estrutura**: árvore com busca; clicar
+    seleciona e aproxima. **Minimapa** no canto, clicável.
+  - Conexões **retas ou em cotovelo**.
+  - **Exportar**: draw.io (.drawio — camadas como contêineres, módulos, sistemas dentro dos módulos e
+    conexões; atributos `acd*` fazem a volta sem perdas), SVG e PNG do nível na tela, JSON do desenho.
+    **Importar**: arquivos do draw.io (também compactados) e JSON; adicionar ao desenho ou substituir. Não
+    cria camadas nem componentes no cadastro: caixas sem ligação ficam só no desenho.
 - Desfazer/refazer, atalhos (Delete, setas, Esc), zoom pela roda, arrastar o fundo para navegar.
 - **Versões**: uma automática ao abrir; **Salvar versão** com descrição; **Versões** restaura só o
   desenho.
@@ -40,7 +57,7 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 ## Onde está no código
 - `frontend/src/components/MapDesigner.tsx` (tela, ferramentas, painel), `frontend/src/e2emap/design.ts`
   (operações puras), `engine.ts` (`drawFree`, `renderStatic`, estilos), `backend/app/routers/mapdesign.py`
-  (versões), `landscape.py` (`_sync_map`, `clean_style`, `STYLE_KEYS`), `sheet.py` (colunas Map Layer/From/To/Style).
+  (versões), `landscape.py` (`_sync_map`, `clean_style`, `STYLE_KEYS`), `DesignerParts.tsx` (menu, alinhar, estrutura, minimapa), `e2emap/interop.ts` (draw.io, SVG, PNG), `design.ts` (copiar/colar, alinhar, guias), `sheet.py` (colunas Map Layer/From/To/Style).
 
 ## Critérios de aceite
 - Admin desenha camada → módulo → sistema e o resultado aparece no mapa, no cadastro e na planilha.
@@ -52,5 +69,5 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 fluxo de tela em Playwright (camada, módulos, texto, seta, conexão, mover/desfazer, cor, versão).
 
 ## Pendências e ideias
-- Seleção múltipla, copiar/colar, alinhamento automático e guias.
+- Grupos (agrupar/desagrupar), camadas do draw.io e páginas múltiplas na importação.
 - Conexões com cotovelos (hoje são retas entre as bordas).
