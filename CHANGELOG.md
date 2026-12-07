@@ -12,6 +12,10 @@ Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
   última etiqueta vira "+N sistemas" e o painel avisa quantos ficaram de fora (RF-157).
 - Módulos com sistemas demais para a caixa mostram o que cabe e "+N sistemas", em vez de só "aproxime para ver".
 
+### Adicionado
+- Modo desenho, nível 2, sem seleção: bloco **Padrão para todos os módulos** — tamanho dos sistemas e do
+  título aplicados aos módulos de uma vez, com aviso de quantos não comportam as etiquetas.
+
 ## 2.9 — 07/12/2026
 
 ### Alterado
