@@ -288,24 +288,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-10 animate-fade-in">
-      {/* 1. Cabeçalho do projeto: uma faixa compacta, para o mapa ficar em destaque */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-3 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-lg sm:text-xl xl:text-2xl font-bold text-slate-800 tracking-tight leading-tight truncate">{projectName}</h1>
-            {data.settings.environmentLabel && (
-              <span className="bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full text-[10px] font-medium text-slate-500 uppercase tracking-wider">{data.settings.environmentLabel}</span>
-            )}
-          </div>
-          {projectDescription && <p className="text-[13px] text-slate-500 leading-snug mt-0.5 line-clamp-2 max-w-3xl">{projectDescription}</p>}
-        </div>
-        <dl className="grid grid-cols-3 gap-3 sm:gap-6 shrink-0 text-left">
-          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Versão</dt><dd className="text-[13px] font-semibold text-slate-700 mt-0.5">{version || "—"}</dd></div>
-          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Atualização</dt><dd className="text-[13px] font-semibold text-slate-700 mt-0.5 flex items-center gap-1"><Calendar size={12} className="text-slate-400" />{lastUpdated || "—"}</dd></div>
-          <div><dt className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Status</dt><dd className="text-[12px] font-semibold mt-0.5 flex items-center gap-1.5"><span className={cn("w-1.5 h-1.5 rounded-full", statusColors.dot)} /><span className={statusColors.text}>{currentStatus}</span></dd></div>
-        </dl>
-      </div>
-
+      {/* 1. Mapa maximizado na tela (RF-164); os dados do projeto ficam no cabeçalho do mapa */}
       {/* 2. Mapa (modo Auto) ou Modo desenho (admin) */}
       {designing && onDesignChange ? (
         <MapDesigner data={data} onChange={onDesignChange} onExit={() => setDesigning(false)}
@@ -319,6 +302,16 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
             <PenTool size={14} /> Modo desenho
           </button>
         ) : null}
+        meta={(
+          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] text-slate-500" title={projectDescription || undefined}>
+            {data.settings.environmentLabel && (
+              <span className="bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider">{data.settings.environmentLabel}</span>
+            )}
+            {version && <span className="hidden md:inline">Versão <b className="font-semibold text-slate-700">{version}</b></span>}
+            {lastUpdated && <span className="hidden lg:flex items-center gap-1"><Calendar size={11} className="text-slate-400" />{lastUpdated}</span>}
+            {currentStatus && <span className="hidden md:flex items-center gap-1.5"><span className={cn("w-1.5 h-1.5 rounded-full", statusColors.dot)} /><span className={cn("font-semibold", statusColors.text)}>{currentStatus}</span></span>}
+          </div>
+        )}
         data={data}
         onSystem={onOpenSystem}
         onSelectComponent={setSelectedComponent}

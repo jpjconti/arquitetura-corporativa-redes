@@ -263,7 +263,11 @@ function finish(root: MapNode, title: string, exact: boolean): Model {
   for (let i = caps.length - 1; i >= 0; i--) if (!drawn(caps[i])) caps.splice(i, 1);
   const prune = (n: MapNode) => { if (n.children) { n.children = n.children.filter((c) => c.spacer || drawn(c)); n.children.forEach(prune); } };
   prune(root);
-  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at && !!c.vertical; /* barramento vertical com posição própria */ c.chip = chipLayout(c); });
+  caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at && !!c.vertical; /* barramento vertical com posição própria */ });
+  // fonte dos sistemas: uma só no mapa (a que cabe em ~70% dos módulos), menor só onde não cabe
+  const fits = caps.filter((c) => c.systems.length && !c.spine).map((c) => chipFit(c, TYPE.chipMax)?.f ?? 0).sort((a, b) => a - b);
+  const chipG = fits.length ? Math.max(TYPE.chipMin, fits[Math.floor((fits.length - 1) * 0.3)]) : TYPE.chipMax;
+  caps.forEach((c) => { c.chip = chipLayout(c, chipG); });
   [root, ...list].forEach((n) => {
     const cs = subtree(n).filter((x) => x.kind === "capability" || x.kind === "actor");
     const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.toolId)));
@@ -296,27 +300,39 @@ function layout(n: MapNode) {
   kids.forEach(layout);
 }
 
-function chipLayout(n: MapNode) {
-  const S = n.systems; if (!S.length) return null;
-  const b = n.box!, v = n.vertical;
-  const ix = b.x + (v ? 16 : 3), iy = b.y + (v ? 4 : 10), iw = b.w - (v ? 20 : 6), ih = b.h - (v ? 8 : 13);
-  // fonte única para todos os sistemas do mapa; colunas: o mínimo que cabe na altura
-  let best: { c: number; r: number; cw: number; chH: number; f: number } | null = null;
-  for (let f = n.style?.sysSize ?? TYPE.chip; f >= 3 && !best; f -= 0.4) {
-    const chH = f / 0.56;
+/** título do módulo aberto (nível 2): acompanha a fonte dos sistemas */
+const openTitle = (f: number) => Math.min(8, Math.max(5.2, f * 1.12));
+const CHIP_GAP = 1.8;
+
+/** área livre para as etiquetas de sistema e a maior fonte (≤ max) em que todas cabem */
+function chipFit(n: MapNode, max: number) {
+  // primeiro com etiquetas largas (nome legível); se não couber, aceita etiquetas mais estreitas
+  return chipFitW(n, max, 6.5) ?? chipFitW(n, max, 3.5);
+}
+function chipFitW(n: MapNode, max: number, minChars: number) {
+  const S = n.systems, b = n.box!, v = n.vertical;
+  for (let f = max; f >= 2.6; f -= 0.2) {
+    const head = v ? 4 : openTitle(f) + 5.5;
+    const ix = b.x + (v ? 16 : 4), iy = b.y + head, iw = b.w - (v ? 20 : 8), ih = b.h - head - 4;
+    const chH = f * 1.95;
     for (let c = 1; c <= S.length; c++) {
-      const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * 1.6) / c;
-      if (cw < chH + f * 3) break;
-      if (r * chH + (r - 1) * 1.6 <= ih) { best = { c, r, cw, chH, f }; break; }
+      const r = Math.ceil(S.length / c), cw = (iw - (c - 1) * CHIP_GAP) / c;
+      if (cw < chH + f * minChars) break; // etiqueta estreita demais: melhor reduzir a fonte do que cortar o nome
+      if (r * chH + (r - 1) * CHIP_GAP <= ih) return { c, r, cw, chH, f, ix, iy };
     }
   }
-  if (!best) return null;
-  const B = best;
+  return null;
+}
+
+function chipLayout(n: MapNode, global: number) {
+  const S = n.systems; if (!S.length) return null;
+  const B = chipFit(n, n.style?.sysSize ?? global);
+  if (!B) return null;
   return {
     font: B.f,
     items: S.map((s, i) => {
       const col = i % B.c, row = Math.floor(i / B.c);
-      return { x: ix + col * (B.cw + 1.6), y: iy + row * (B.chH + 1.6), w: B.cw, h: B.chH, label: fit(s.name, B.cw - B.chH - 3, B.f, 0.6), s };
+      return { x: B.ix + col * (B.cw + CHIP_GAP), y: B.iy + row * (B.chH + CHIP_GAP), w: B.cw, h: B.chH, label: fit(s.name, B.cw - B.chH - 4, B.f, 0.58), s };
     }),
   };
 }
@@ -332,7 +348,9 @@ function chipLayout(n: MapNode) {
 /* Escala tipográfica ÚNICA no mapa inteiro: todas as camadas com o mesmo tamanho de título, todos
    os módulos com o mesmo tamanho de nome, todos os sistemas com o mesmo tamanho; o que não cabe
    quebra linha ou ganha reticências (o nome inteiro fica na dica ao passar o mouse). */
-const TYPE = { ov: 17, ovMin: 12, sub: 9.5, layer: 10.5, block: 6.6, capMax: 8, capMin: 6.2, chip: 4.4, rel: 7 };
+const TYPE = { ov: 26, ovMin: 9, sub: 10, layer: 11.5, layerMin: 8, block: 6.8, capMax: 10, capMin: 5.5, chipMax: 6.5, chipMin: 3.6, rel: 7 };
+/** nível forçado no desenho estático do editor (2 = módulos abertos com os sistemas) */
+let staticLevel: 0 | 1 | 2 = 1;
 let capFs = new Map<string, number>();
 let ovFs: number = TYPE.ov, capG = 7;
 const capLabelBox = (b: Box) => ({ w: b.w - 10, h: b.h - 6 });
@@ -343,16 +361,18 @@ function computeTypography(M: Model) {
     if (n.kind !== "capability" || n.vertical || !n.parent) return;
     const k = n.parent.id; (groups.get(k) || groups.set(k, []).get(k)!).push(n);
   });
-  // módulos: um tamanho para o mapa todo (o maior que cabe em ~85% das caixas)
+  // módulos: um tamanho para o mapa todo (o maior que cabe em ~70% das caixas); as caixas
+  // pequenas demais reduzem só o próprio texto, em vez de puxar o mapa inteiro para baixo
   const all = [...groups.values()].flat();
   const fits = all.map((c) => { const lb = capLabelBox(c.box!); return wrap(c.name, lb.w, lb.h, TYPE.capMax, TYPE.capMin, 0.6).fs; }).sort((a, b) => a - b);
-  capG = fits.length ? fits[Math.floor((fits.length - 1) * 0.15)] : TYPE.capMax;
+  capG = fits.length ? fits[Math.floor((fits.length - 1) * 0.3)] : TYPE.capMax;
   groups.forEach((_, k) => capFs.set(k, capG));
-  // visão geral (nível 0): um tamanho para todos os títulos de camada
-  const ovs = M.list.filter((n) => n.box && ((n.kind === "layer" && !n.bar) || n.kind === "zone")).map((n) => {
-    const b = n.box!; return wrap(n.name, b.w - 24, b.h - TYPE.sub * 3, TYPE.ov, TYPE.ovMin, 0.58).fs;
+  // visão geral (nível 0): um tamanho para os títulos de camada (o que cabe na maioria);
+  // camada estreita demais reduz só o próprio título
+  const ovs = M.list.filter((n) => n.box && n.kind === "layer" && !n.bar).map((n) => {
+    const b = n.box!; return wrap(n.name, b.w - 24, b.h * 0.62, TYPE.ov, TYPE.ovMin, 0.6).fs;
   }).sort((a, b) => a - b);
-  ovFs = ovs.length ? ovs[Math.floor((ovs.length - 1) * 0.1)] : TYPE.ov;
+  ovFs = ovs.length ? ovs[Math.floor((ovs.length - 1) * 0.5)] : TYPE.ov;
 }
 
 function textLines(lines: string[], cx: number, cy: number, fs: number, cls = "") {
@@ -366,14 +386,15 @@ function badge(x: number, y: number, txt: string | number, fs: number) {
 function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   const b = n.box!;
   // tamanho escolhido no Modo desenho: a visão geral acompanha na mesma proporção
+  // nível 0: tamanho próprio (ovSize) ou, sem ele, o do nível 1 na mesma proporção
   const base = n.kind === "zone" ? 7.5 : n.kind === "layer" ? TYPE.layer : 0;
-  const scale = n.style?.size && base ? n.style.size / base : 1, ovF = ovFs * scale;
+  const ovF = n.style?.ovSize ?? (n.style?.size && base ? ovFs * (n.style.size / base) : ovFs);
   if (rot) {
-    const t = wrap(title, b.h - 24, b.w - 10, Math.min(13, ovF), 7, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const t = wrap(title, b.h - 24, b.w - 8, n.style?.ovSize ?? Math.min(16, ovF), 6, 0.6), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     return `<g class="ov" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs, "ot")}</g>`;
   }
-  const ov = wrap(title, b.w - 24, b.h - TYPE.sub * 3, ovF, ovF, 0.58);
-  const sfs = TYPE.sub;
+  const ov = wrap(title, b.w - 24, b.h * 0.62, ovF, Math.min(ovF, TYPE.ovMin), 0.6);
+  const sfs = Math.min(13, Math.max(8.5, ov.fs * 0.52));
   const showSub = !!sub && sub.length * sfs * 0.55 < b.w - 16 && b.h > ov.lines.length * ov.fs * 1.15 + sfs * 2.6;
   const total = ov.lines.length * ov.fs * 1.15 + (showSub ? sfs * 1.9 : 0);
   const top = b.y + b.h / 2 - total / 2;
@@ -392,30 +413,47 @@ function tip(n: MapNode) {
   return `<title>${esc(lines.join("\n"))}</title>`;
 }
 
-/** cores do editor: preenchimento e borda no retângulo; cor do texto via --fc */
-const rectStyle = (st?: MapStyle) => st && (st.fill || st.stroke || st.dashed)
-  ? ` style="${st.fill ? `fill:${esc(st.fill)};` : ""}${st.stroke ? `stroke:${esc(st.stroke)};` : ""}${st.dashed ? "stroke-dasharray:4 3;" : ""}"` : "";
-const colorAttr = (st?: MapStyle) => (st?.color ? ` style="--fc:${esc(st.color)}"` : "");
-const withColor = (html: string, st?: MapStyle) =>
-  st?.color ? html.replace(/^<g class="([^"]*)"/, `<g class="$1 cst"${colorAttr(st)}`) : html;
+/**
+ * Cores escolhidas no Modo desenho, por nível, como variáveis CSS no grupo do elemento
+ * (e2emap.css usa var(--x, padrão)): nível 1+ fill/stroke/color; nível 0 ovFill/ovStroke/ovColor;
+ * nível 2 sysFill/sysColor nas etiquetas de sistema. Os grupos do mapa são irmãos (não aninhados),
+ * então as variáveis não vazam para outros elementos.
+ */
+const VARS: [keyof MapStyle, string][] = [["fill", "--sf"], ["stroke", "--ss"], ["color", "--fc"], ["ovFill", "--of"], ["ovStroke", "--os"], ["ovColor", "--oc"], ["sysFill", "--cf"], ["sysColor", "--cc"]];
+const SAFE = /^[#a-z0-9(),.%\s-]{1,40}$/i;
+const colorAttr = (st?: MapStyle) => {
+  if (!st) return "";
+  const v = VARS.filter(([k]) => typeof st[k] === "string" && SAFE.test(st[k] as string)).map(([k, css]) => `${css}:${st[k]}`);
+  return v.length ? ` style="${esc(v.join(";"))}"` : "";
+};
+const withColor = (html: string, st?: MapStyle) => {
+  if (!st) return html;
+  const cls = `${st.color ? " cst" : ""}${st.ovColor ? " ocst" : ""}${st.dashed ? " dsh" : ""}`;
+  return html.replace(/^<g class="([^"]*)"/, `<g class="$1${cls}"${colorAttr(st)}`);
+};
 
-function drawNode(n: MapNode) { return withColor(drawNodeBase(n), n.style); }
+function drawNode(n: MapNode) {
+  const html = withColor(drawNodeBase(n), n.style);
+  return staticLevel === 2 && n.chip ? html.replace(/^<g class="n cap/, '<g class="n cap open') : html;
+}
 
 function drawNodeBase(n: MapNode) {
-  const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? (n.spine ? 6 : 4) : n.kind === "block" ? 6 : n.kind === "zone" ? 12 : 10;
-  const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"${rectStyle(n.style)}/>`;
+  const b = n.box!, rx = n.kind === "capability" || n.kind === "actor" ? (n.spine ? 6 : 3.5) : n.kind === "block" ? 5 : n.kind === "zone" ? 10 : 8;
+  const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
     // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
     const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.at));
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 7 + (n.style?.size ?? 7.5)}" font-size="${n.style?.size ?? 7.5}">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 6 + (n.style?.size ?? 8.5)}" font-size="${n.style?.size ?? 8.5}">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
   }
   if (n.kind === "layer" && n.bar) {
     const t = wrap(n.name, b.h - 24, 18 + ((n.style?.size ?? 0) > TYPE.layer ? n.style!.size! - TYPE.layer : 0), n.style?.size ?? TYPE.layer + 1, 6, 0.58), cx = b.x + 13, cy = b.y + b.h / 2;
     return `<g class="n layer bar" data-id="${esc(n.id)}">${tip(n)}${base}<g class="lt-bar" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines.slice(0, 1), cx, cy, t.fs, "lt")}</g>${overviewBlock(n, n.name, "", true)}</g>`;
   }
   if (n.kind === "layer") {
-    const lf = n.style?.size ?? TYPE.layer, t = fit(n.name, b.w - 44, lf, 0.58);
-    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 5.5 + lf}" font-size="${lf}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 12.5, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
+    const bw = String(n.stats.caps).length * 6.5 * 0.62 + 6.5 * 1.4 + 14, room = b.w - 9 - bw;
+    const want = n.style?.size ?? TYPE.layer, lf = n.style?.size ?? Math.max(TYPE.layerMin, Math.min(want, room / (n.name.length * 0.58)));
+    const t = fit(n.name, room, lf, 0.58);
+    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 5 + want}" font-size="${lf}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 4 + want * 0.62, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
   }
   if (n.kind === "block") { const bf = n.style?.size ?? TYPE.block; return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 3.9 + bf}" font-size="${bf}">${esc(fit(n.name.toUpperCase(), b.w - 10, bf, 0.68))}</text></g>`; }
   const up = n.name.toUpperCase();
@@ -427,18 +465,20 @@ function drawNodeBase(n: MapNode) {
     tl = `<text class="tl" transform="rotate(-90 ${lx} ${ly})" x="${lx}" y="${ly + 2}" font-size="6" text-anchor="middle">${esc(fit(up, b.h - 12, 6))}</text>`;
   } else {
     const lb = capLabelBox(b), g = n.style?.size ?? capFs.get(n.parent!.id) ?? capG;
-    const t = wrap(n.name, lb.w, lb.h, g, g, 0.6);
+    const t = wrap(n.name, lb.w, lb.h, g, n.style?.size ?? Math.min(g, TYPE.capMin), 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
-    tl = `<text class="tl" x="${b.x + 3.5}" y="${b.y + 7.4}" font-size="5.2">${esc(fit(n.name, b.w - 7, 5.2, 0.62))}</text>`;
+    const tf = openTitle(n.chip?.font ?? TYPE.chipMin);
+    tl = `<text class="tl" x="${b.x + 4}" y="${b.y + 2.6 + tf}" font-size="${tf}">${esc(fit(n.name, b.w - 8, tf, 0.62))}</text>`;
   }
   const chips = n.chip ? `<g class="chips">${n.chip.items.map((c) => {
-    const sq = c.h - 1.6, f = n.chip!.font;
-    return `<g class="chip" data-tool="${esc(c.s.toolId)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(1.8, c.h / 3)}"/><rect x="${c.x + 0.8}" y="${c.y + 0.8}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + 0.8 + sq / 2}" y="${c.y + c.h / 2 + f * 0.34}" font-size="${f * 0.9}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text x="${c.x + c.h + 1.2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
+    const p = c.h * 0.16, sq = c.h - 2 * p, f = n.chip!.font;
+    return `<g class="chip" data-tool="${esc(c.s.toolId)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(2.2, c.h / 3)}"/><rect class="av" x="${c.x + p}" y="${c.y + p}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + p + sq / 2}" y="${c.y + c.h / 2 + f * 0.33}" font-size="${f * 0.85}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text class="cn" x="${c.x + c.h + 1}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
   }).join("")}</g>` : "";
   const nS = n.systems.length;
   const empTxt = !nS ? (b.w > 60 ? "Nenhum sistema cadastrado" : "Sem sistemas") : b.w > 70 ? `${nS} sistemas · aproxime para ver` : `${nS} sistemas`;
+  const ef = Math.min(5.5, Math.max(3.6, b.w / 26));
   const emp = !n.vertical && n.kind !== "actor" && !n.spine
-    ? `<text class="emp" x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 3}" font-size="4.6" text-anchor="middle">${empTxt}</text>` : "";
+    ? `<text class="emp" x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + ef * 0.9}" font-size="${ef}" text-anchor="middle">${esc(fit(empTxt, b.w - 8, ef, 0.56))}</text>` : "";
   const cls = `n cap${n.kind === "actor" ? " actor" : ""}${n.vertical ? " vert" : ""}${n.spine ? " spine" : ""}`;
   return `<g class="${cls}${n.systems.length ? "" : " none"}" data-id="${esc(n.id)}">${tip(n)}${base}${lbl}${tl}${chips}${emp}${n.spine ? overviewBlock(n, n.name, "", true) : ""}</g>`;
 }
@@ -510,9 +550,12 @@ export function extraColors(M: Model) {
 }
 
 /** SVG estático do desenho (editor): mesmos desenhos do mapa, sem zoom semântico */
-export function renderStatic(M: Model): string {
+export function renderStatic(M: Model, level: 0 | 1 | 2 = 1): string {
   computeTypography(M);
-  return M.list.map(drawNode).join("") + (M.extras.length
+  staticLevel = level;
+  const html = M.list.map(drawNode).join("");
+  staticLevel = 1;
+  return html + (M.extras.length
     ? `${markerDefs(extraColors(M))}${M.extras.filter((e) => e.kind !== "link").map((e) => drawFree(M, e)).join("")}${M.extras.filter((e) => e.kind === "link").map((e) => drawFree(M, e)).join("")}`
     : "");
 }
@@ -555,6 +598,7 @@ export class MapEngine {
   dispose() { clearTimeout(this.tapTimer); cancelAnimationFrame(this.anim); this.ro.disconnect(); this.disposers.forEach((d) => d()); }
 
   setModel(M: Model, keepView = false) {
+    if (!this.M) keepView = false; // primeiro desenho deste motor: sempre enquadra
     this.M = M;
     computeTypography(M);
     const extras = M.extras.length
@@ -570,7 +614,7 @@ export class MapEngine {
   setLevel(l: LevelMode) {
     this.level = l;
     this.apply(true);
-    if (l !== "auto" && this.M && this.sel === "e2e") this.animateTo(this.fitBox(this.M.root.box!, 0.97));
+    if (l !== "auto" && this.M && this.sel === "e2e") this.animateTo(this.fitRoot());
   }
 
   /** destaca a etiqueta do sistema selecionado */
@@ -582,6 +626,7 @@ export class MapEngine {
 
   private lodFor(k: number): 0 | 1 | 2 {
     if (this.level !== "auto") return this.level;
+    if (k <= this.fitK * 1.04) return 0; // desenho inteiro na tela: sempre a visão das camadas
     // muda de nível só quando o texto do nível seguinte já fica legível na tela (≈7,5 px),
     // em qualquer tamanho de tela — no celular o zoom precisa ir mais longe antes de trocar
     return capG * k < 7.5 ? 0 : 1;
@@ -633,13 +678,22 @@ export class MapEngine {
     this.animateTo({ k, x: r.width / 2 - (r.width / 2 - this.view.x) * g, y: r.height / 2 - (r.height / 2 - this.view.y) * g });
   }
   fitAll() { if (this.M) this.animateTo(this.fitRoot()); }
+  /** visão geral: limpa a seleção, volta ao nível 0 e centraliza o desenho inteiro */
+  home() {
+    if (!this.M) return;
+    this.level = "auto";
+    this.sel = "e2e"; this.hlSys = null; this.mark();
+    this.ev.onSelect("e2e", null);
+    this.animateTo(this.fitRoot());
+  }
   private fitK = -1;
   /** desenho inteiro: centrado na horizontal; alinhado ao topo quando sobra altura (celular em pé) */
   fitRoot() {
-    const b = this.M!.root.box!, v = this.fitBox(b, 0.97), r = this.rect();
-    this.fitK = v.k;
-    const slack = r.height - b.h * v.k;
-    return slack > 80 ? { ...v, y: Math.min(slack / 2, 24) - b.y * v.k } : v;
+    const b = this.M!.root.box!, r = this.rect();
+    const k = Math.min((r.width - 24) / b.w, (r.height - 24) / b.h, 60), v = this.at(b, k);
+    this.fitK = k;
+    const slack = r.height - b.h * k;
+    return slack > 120 && r.width < 640 ? { ...v, y: 56 - b.y * k } : v; // celular em pé: logo abaixo da trilha
   }
 
   flyTo(n: MapNode) {

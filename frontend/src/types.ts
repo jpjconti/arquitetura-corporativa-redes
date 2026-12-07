@@ -115,6 +115,14 @@ export interface MapStyle {
   size?: number;
   /** tamanho da fonte dos sistemas dentro do módulo (nível 2) */
   sysSize?: number;
+  /** nível 0 (visão das camadas): fundo, borda, cor e tamanho do título próprios */
+  ovFill?: string;
+  ovStroke?: string;
+  ovColor?: string;
+  ovSize?: number;
+  /** nível 2: fundo e cor do texto das etiquetas de sistema do módulo */
+  sysFill?: string;
+  sysColor?: string;
   bold?: boolean;
   align?: 'start' | 'center';
   /** linha/seta livre: x1, y1, x2, y2 no canvas */

@@ -117,56 +117,44 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 
 ## 5. Mapa
 
-**Estilo "diagrama técnico" em azul (v2.7, aprovado em 06/12)** — formas da referência (cantos 10/6/4 px,
-contornos de espessura constante, molduras e caixas externas tracejadas, títulos em Space Grotesk 600,
-apoio em Inter) com o azul em duas intensidades:
-- **Nível 0:** camadas e barramento em azul aço sólido `#3d5f8c`, borda `#213a5c` 1,4 px, títulos brancos,
-  subtítulo branco 78%.
-- **Nível 1+:** o mesmo azul transparente: camada `rgba(52,86,130,.05)` com borda `#2b4466` 1,3 px;
-  módulo `rgba(52,86,130,.12)` com borda `#4d6789` 0,9 px (hover `.20`); bloco `.05` sem contorno.
-- Textos `#1c2b40`, apoio `#5a6b82`; molduras `#4d6789` tracejadas. Índigo `#4f46e5` só na seleção.
-- Variante verde musgo testada e guardada na branch `teste-verde-musgo` (mesma estrutura).
+**Estilo "blueprint" (v2.8, 07/12)** — substitui o azul aço sólido da v2.7, que o time achou apagado.
+Fundo branco com grade de pontos `#e3e8f0` a cada 22 px; contornos nítidos de espessura constante; só a
+família Inter no mapa; azul de engenharia em três intensidades; o **barramento é o único elemento sólido**;
+laranja `#ea580c` só na seleção (borda 2 px e etiqueta de sistema destacada); os demais elementos ficam a
+28 % de opacidade durante o foco.
 
-**Tipografia única (v2.3):** um tamanho para todos os títulos de camada na visão geral, um para todos os
-nomes de módulo e um para todos os nomes de sistema, no mapa inteiro (calculados uma vez pelo que cabe
-em ~85–90% das caixas). O que não cabe quebra linha ou ganha reticências; o nome completo fica na dica.
-Paleta suavizada: camadas `#f7f8fc` / borda `#e1e5ef`, módulos `#f5f7fb` / `#dde4ee`, textos `#1e293b`
-peso 600–700 (nada de 800 no mapa), domínios externos claros (`#eef1f5`) em vez de cartão escuro.
+| Elemento | Nível 0 (camadas) | Níveis 1 e 2 |
+|----------|-------------------|--------------|
+| Camada | fundo `#eaf1fd`, borda `#6b8fd1` 1,3 px; título `#0b2a5b` 700 centralizado; linha "N componentes · M sistemas" `#4a6390` | fundo branco, borda `#9fb2cc` 1,2 px; título `#0f2547` 700 à esquerda; selo com nº de componentes `#e8eef8` |
+| Bloco | — | fundo `#f3f6fb` sem contorno; título em caixa alta `#5b6b82` |
+| Módulo | — | fundo `#edf3fe`, borda `#a9c0e6`; nome `#13325f` 600; hover `#dde9fd` com borda `#3b6fd8` |
+| Módulo aberto (nível 2) | — | fundo branco; título no canto `#13325f` 700; etiquetas brancas com borda `#d3dcea` e avatar colorido; sem sistemas → tracejado `#cdd6e3` e "Nenhum sistema cadastrado"; muitos para o zoom → "N sistemas · aproxime para ver" |
+| Barramento / camada `barra` | sólido `#1e4fb8`, borda `#173f94`, texto branco | barramento idem; camada `barra` em `#edf3fe` com título girado |
+| Moldura / domínios externos | tracejado `#9aa9bf`; rótulo em caixa alta `#64748b` | idem; caixas externas brancas tracejadas |
+
+**Tipografia (unidades do canvas):** nível 0 até 26 (um tamanho para as camadas, o que cabe na maioria;
+camada estreita reduz só o próprio título, mínimo 9) e subtítulo ≈ metade do título; título de camada
+11,5 (encolhe até 8 em camada estreita, em vez de cortar); módulos até 10, um tamanho para o mapa (o que
+cabe em ~70% das caixas), menores só onde não cabe; sistemas até 6,5, um tamanho para o mapa (o que cabe
+em ~70% dos módulos), com etiquetas largas o bastante para o nome antes de cortar. O nome completo fica
+sempre na dica ao passar o mouse.
+
+**Modo desenho:** cores e fonte do nível 0 são independentes das do nível 1 (`ovFill`, `ovStroke`,
+`ovColor`, `ovSize`); etiquetas de sistema com `sysFill`, `sysColor`, `sysSize`. Sem valor, vale a paleta acima.
+Variantes anteriores: azul aço sólido (v2.7) e verde musgo (branch `teste-verde-musgo`).
 
 **Navegação do portal (v2.3):** menu à esquerda com Arquitetura, Documentação, Casos de uso e Tags (sem
 o grupo Macro camadas); no celular abre como gaveta pelo botão ☰. Conteúdo até 2048 px de largura.
 Rodapé fino (28 px, branco) só a partir de `sm`.
 
-Paleta sóbria: fundos claros, bordas finas de 1 px e texto escuro. A cor forte (índigo `#4f46e5`)
-fica reservada para seleção, foco e ações (botão "Adicionar sistema"), nunca para preencher blocos.
-
-| Elemento | Nível 0 (visão geral) | Níveis 1 e 2 |
-|----------|-----------------------|--------------|
-| Macro camada | cartão `#f3f5ff`, borda `indigo-200`; título `#1e1b4b` 800 em caixa normal, centralizado; linha "N componentes · M sistemas" `slate-500` | fundo branco, borda `#dbe3ee`; título `slate-900` 800 à esquerda; badge `indigo-50` com nº de componentes |
-| Bloco (SOM, ROM…) | — | fundo `slate-50`, borda `slate-200`; título em caixa alta `slate-500` com espaçamento |
-| Componente | — | fundo `#eef4fb`, borda `#c9d8ea`, nome `#1e3a5f` 600 em caixa normal; hover `#e0e9f6` |
-| Componente no nível 2 | — | título no canto superior; abaixo, os sistemas; sem sistemas → borda tracejada e "Nenhum sistema cadastrado"; muitos sistemas para o zoom atual → "N sistemas · aproxime para ver" |
-| Sistema | — | etiqueta branca, borda `#dbe3ee`, avatar colorido e nome em caixa normal |
-| Camada `externo` | cartão `slate-700` com título branco | moldura branca, caixas `slate-100` |
-| Camada `barra` | `#e8ecff`, texto `indigo-800` girado | `#f1f5ff`, título girado à esquerda, componentes empilhados |
-| Zona (Group Zone) | moldura tracejada `slate-300`, nome em caixa alta `slate-400` no canto | idem |
-| Selecionado | borda `indigo-600` 2 px; demais elementos a 25 % de opacidade | |
-
-**Escala tipográfica (unidades do canvas, 1600 px de largura):** visão geral 21 (mínimo 10, só onde a caixa
-não comporta) e subtítulo 11; título de camada 11; título de bloco 7; componentes até 10, com
-**um tamanho por grupo de irmãos** (o maior que cabe em 80 % das caixas do grupo); título de
-componente aberto e etiquetas de sistema 5,2. Nenhum texto é dimensionado
-para "encher" a própria caixa.
-
-Níveis: **0** camadas · **1** componentes · **2** sistemas. Fundo do canvas `slate-50` com grade de
-pontos `slate-200` a cada 20 px. Controles sobre o canvas: trilha (superior esquerdo), zoom (superior
-direito), indicador de nível (inferior esquerdo) e, para editor/admin com um componente selecionado,
+Níveis: **0** camadas · **1** componentes · **2** sistemas. Controles sobre o canvas: trilha (superior esquerdo), zoom, tela cheia e **Visão geral** (superior
+direito; no celular, barra inferior direita), indicador de nível (inferior esquerdo) e, para editor/admin com um componente selecionado,
 o botão **Adicionar sistema em …** (inferior direito; acima dos controles no celular). Não há relações
 (setas) no mapa (RF-101).
 
 **Modo desenho** (`MapDesigner`, admin): moldura índigo (`ring-indigo-100`) em volta do mapa; barra de
 ferramentas com botões de 32 px (ativo `indigo-600` com texto branco); canvas com o mesmo desenho do
-mapa; seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
+mapa e seletor de nível 0/1/2 (ativo `slate-900`); seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
 direita com seções em caixa alta 10 px; paleta de 20 cores + seletor livre. Conexões: linha
 `slate-500` 1,3 px com seta, rótulo em pill branca; textos livres `slate-700`.
 

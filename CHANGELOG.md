@@ -3,6 +3,34 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.8 — 07/12/2026
+
+### Alterado
+- **Mapa redesenhado** (RF-166), porque a 2.7 ficou apagada. Estilo "blueprint": fundo branco com grade de
+  pontos, contornos nítidos, azul de engenharia claro no nível 0, módulos azul claro com nome escuro, o
+  barramento como único elemento sólido e laranja só na seleção. Só a fonte Inter.
+- Tipografia: títulos do nível 0 bem maiores (um tamanho para as camadas; só a camada estreita reduz o
+  próprio título); título de camada encolhe em vez de ser cortado; módulos e sistemas no maior tamanho que
+  cabe na maioria das caixas; avatares coloridos de volta nas etiquetas; títulos sobrepostos removidos
+  (barramento aberto no nível 2, etiquetas estreitas demais).
+- **Entrada maximizada** (RF-164): o mapa ocupa a altura que sobra na tela, abre com o desenho inteiro
+  enquadrado e no nível 0; nome, ambiente, versão, data e status do projeto passam para o cabeçalho do mapa
+  (a faixa separada saiu). Botão de tela cheia.
+
+### Adicionado
+- Botão **Visão geral** (RF-165): centraliza o desenho e volta ao nível 0 (tecla 0; no celular, botão
+  destacado na barra inferior).
+- **Modo desenho em todos os níveis** (RF-158): seletor 0 · Camadas, 1 · Componentes, 2 · Sistemas. No
+  nível 0, cores e fonte próprias (`ovFill`, `ovStroke`, `ovColor`, `ovSize` no `Map Style`); no nível 2,
+  fundo, texto e fonte das etiquetas de sistema (`sysFill`, `sysColor`, `sysSize`).
+
+### Corrigido
+- O mapa abria em 100% e cortado em vez de enquadrado quando o componente era montado duas vezes.
+
+### Atenção
+- Cores escolhidas no Modo desenho antes da 2.8 passam a valer só nos níveis 1 e 2; o nível 0 usa a
+  paleta nova até receber cores próprias.
+
 ## 2.7 — 06/12/2026
 
 ### Alterado

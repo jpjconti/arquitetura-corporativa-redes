@@ -230,3 +230,14 @@ def test_only_admin_changes_drawing_and_versions_restore(client):
     assert admin.post(f"/api/map/versions/{v1['id']}/restore").status_code == 200
     els = {e["id"] for e in admin.get("/api/landscape").json()["mapElements"]}
     assert "ext" in els and "nota" not in els
+
+
+def test_level_styles_round_trip():
+    """RF-158: cores e fonte por nível (0 = camadas; 2 = etiquetas de sistema) vão e voltam na planilha."""
+    from app.landscape import clean_style
+    raw = "ovFill=#0b2a5b; ovColor=#ffffff; ovSize=22; sysFill=#fef3c7; sysColor=#7c2d12; fill=#eef"
+    st = sheet.parse_style(raw)
+    assert st == {"ovFill": "#0b2a5b", "ovColor": "#ffffff", "ovSize": 22, "sysFill": "#fef3c7",
+                  "sysColor": "#7c2d12", "fill": "#eef"}
+    assert sheet.parse_style(sheet.format_style(st)) == st
+    assert clean_style({**st, "ovStroke": "#123456", "bogus": "x"}) == {**st, "ovStroke": "#123456"}
