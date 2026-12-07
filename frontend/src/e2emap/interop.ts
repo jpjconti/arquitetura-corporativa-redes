@@ -68,7 +68,7 @@ export function toDrawio(M: Model, els: MapElement[], title: string): string {
     }, `<mxCell style="${xmlEsc(nodeStyle(n, kind))}" vertex="1" parent="${xmlEsc(p ? p.id : "1")}">${geo(n.box, p?.box ?? null)}</mxCell>`));
     // sistemas do módulo (nível 2): uma célula por sistema, dentro da caixa
     if ((kind === "box" || kind === "actor") && n.systems.length) {
-      const items = n.chip?.items ?? n.systems.map((s, i) => ({ x: n.box!.x + 4, y: n.box!.y + 14 + i * 13, w: Math.max(20, n.box!.w - 8), h: 11, label: s.name, s }));
+      const items = n.chip && !n.chip.items.some((c) => c.more) ? n.chip.items : n.systems.map((s, i) => ({ x: n.box!.x + 4, y: n.box!.y + 14 + i * 13, w: Math.max(20, n.box!.w - 8), h: 11, label: s.name, s }));
       items.forEach((c, i) => cells.push(obj(`${n.id}__sys${i}`, c.s.name, { acdKind: "system", acdTool: c.s.toolId },
         `<mxCell style="${xmlEsc(BASE.system)}" vertex="1" parent="${xmlEsc(n.id)}">${geo(c, n.box!)}</mxCell>`)));
     }

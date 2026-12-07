@@ -1054,6 +1054,13 @@ const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, on
           {isBox && level === 2 && (
             <SizeSelect label="Tamanho dos sistemas" value={st.sysSize} onChange={(v) => onStyle({ sysSize: v })} />
           )}
+          {isBox && level === 2 && (() => {
+            const more = n?.chip?.items.find((c) => c.more)?.more, total = n?.systems.length || 0;
+            if (!total) return null;
+            return more || !n?.chip
+              ? <p className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">Nesse tamanho {more ? `${more} de ${total} sistemas não cabem (aparece "+${more}")` : "nenhum sistema cabe"}: aumente a altura da caixa ou reduza as fontes.</p>
+              : <p className="text-[10.5px] text-slate-500">Os {total} sistemas cabem na caixa (fonte {n.chip.font.toFixed(1).replace(".", ",")} pt).</p>;
+          })()}
           {el.kind === "text" && (
             <div className="flex items-center gap-2">
               <select value={st.size || 10} onChange={(e) => onStyle({ size: Number(e.target.value) === 10 ? undefined : Number(e.target.value) })} className={cn(inputCls, "w-24")} aria-label="Tamanho da fonte">

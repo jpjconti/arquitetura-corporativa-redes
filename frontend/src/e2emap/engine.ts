@@ -34,7 +34,8 @@ export interface MapNode {
   bar?: boolean; ext?: boolean; groupId?: string; categoryId?: string; categoryIds?: string[];
   /** cores escolhidas no editor do desenho (RF-150) */
   style?: MapStyle;
-  chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys }[] } | null;
+  /** etiquetas de sistema (nível 2); `more` = etiqueta "+N sistemas" quando nem todos cabem */
+  chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys; more?: number }[] } | null;
   stats: { caps: number; sys: number; gaps: number };
   el?: SVGGElement; _o?: boolean;
   /** espaço livre entre o topo do contêiner e o primeiro filho (limita o tamanho do título) */
@@ -313,6 +314,9 @@ function layout(n: MapNode) {
 /** título do módulo aberto (nível 2): acompanha a fonte dos sistemas */
 const openTitle = (f: number) => Math.min(8, Math.max(5.2, f * 1.12));
 const CHIP_GAP = 1.8;
+/** título do módulo aberto: o tamanho escolhido no Modo desenho (limitado à altura da caixa) ou o automático */
+const openTitleSize = (n: MapNode, global: number) =>
+  n.style?.size ? Math.min(n.style.size, Math.max(4, (n.box!.h - 8) * 0.45)) : openTitle(n.style?.sysSize ?? global);
 
 /** área livre para as etiquetas de sistema e a maior fonte (≤ max) em que todas cabem */
 function chipFit(n: MapNode, max: number) {
@@ -322,7 +326,7 @@ function chipFit(n: MapNode, max: number) {
 function chipFitW(n: MapNode, max: number, minChars: number) {
   const S = n.systems, b = n.box!, v = n.vertical;
   for (let f = max; f >= 2.6; f -= 0.2) {
-    const head = v ? 4 : openTitle(n.style?.sysSize ?? max) + 5.5;
+    const head = v ? 4 : openTitleSize(n, max) + 5.5;
     const ix = b.x + (v ? 16 : 4), iy = b.y + head, iw = b.w - (v ? 20 : 8), ih = b.h - head - 4;
     const chH = f * 1.95;
     for (let c = 1; c <= S.length; c++) {
@@ -334,10 +338,31 @@ function chipFitW(n: MapNode, max: number, minChars: number) {
   return null;
 }
 
+/**
+ * Etiquetas na fonte exata `f` (tamanho escolhido no Modo desenho, ou o mínimo quando nada cabe):
+ * tantas colunas quanto a largura permite e, se faltar altura, a última vira "+N sistemas".
+ */
+function chipFixed(n: MapNode, f: number) {
+  const S = n.systems, b = n.box!, v = n.vertical;
+  const head = v ? 4 : openTitleSize(n, f) + 5.5;
+  const ix = b.x + (v ? 16 : 4), iy = b.y + head, iw = b.w - (v ? 20 : 8), ih = b.h - head - 4, chH = f * 1.95;
+  let c = 1;
+  while (c < S.length && (iw - c * CHIP_GAP) / (c + 1) >= chH + f * 6.5) c++;
+  const cw = (iw - (c - 1) * CHIP_GAP) / c, rFit = Math.floor((ih + CHIP_GAP) / (chH + CHIP_GAP));
+  if (rFit < 1 || cw < chH + f * 2) return null;
+  const slots = rFit * c, shown = S.length <= slots ? S.length : slots - 1;
+  const pos = (i: number) => ({ x: ix + (i % c) * (cw + CHIP_GAP), y: iy + Math.floor(i / c) * (chH + CHIP_GAP), w: cw, h: chH });
+  const items: NonNullable<MapNode["chip"]>["items"] = S.slice(0, shown).map((s, i) => ({ ...pos(i), label: fit(s.name, cw - chH - 4, f, 0.58), s }));
+  if (shown < S.length) items.push({ ...pos(shown), label: `+${S.length - shown} sistemas`, s: S[shown], more: S.length - shown });
+  return { font: f, items };
+}
+
 function chipLayout(n: MapNode, global: number) {
   const S = n.systems; if (!S.length) return null;
-  const B = chipFit(n, n.style?.sysSize ?? global);
-  if (!B) return null;
+  // tamanho escolhido no Modo desenho: respeitado exatamente
+  if (n.style?.sysSize) return chipFixed(n, n.style.sysSize);
+  const B = chipFit(n, global);
+  if (!B) return chipFixed(n, TYPE.chipMin); // não cabe nem reduzindo: mostra o que cabe e "+N"
   return {
     font: B.f,
     items: S.map((s, i) => {
@@ -508,11 +533,12 @@ function drawNodeBase(n: MapNode) {
     const lb = capLabelBox(b), g = n.style?.size ?? capFs.get(n.parent!.id) ?? capG;
     const t = wrap(n.name, lb.w, lb.h, g, n.style?.size ?? Math.min(g, TYPE.capMin), 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
-    const tf = openTitle(n.style?.sysSize ?? chipGlobal);
+    const tf = openTitleSize(n, chipGlobal);
     tl = `<text class="tl" x="${b.x + 4}" y="${b.y + 2.6 + tf}" font-size="${tf}">${esc(fit(n.name, b.w - 8, tf, 0.62))}</text>`;
   }
   const chips = n.chip ? `<g class="chips">${n.chip.items.map((c) => {
     const p = c.h * 0.16, sq = c.h - 2 * p, f = n.chip!.font;
+    if (c.more) return `<g class="chip more" data-more="${c.more}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(2.2, c.h / 3)}"/><text class="cn" x="${c.x + c.w / 2}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}" text-anchor="middle">${esc(c.label)}</text></g>`;
     return `<g class="chip" data-tool="${esc(c.s.toolId)}"><rect class="cb" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${Math.min(2.2, c.h / 3)}"/><rect class="av" x="${c.x + p}" y="${c.y + p}" width="${sq}" height="${sq}" rx="${sq / 4}" fill="${avatarColor(c.s.name)}"/><text class="avt" x="${c.x + p + sq / 2}" y="${c.y + c.h / 2 + f * 0.33}" font-size="${f * 0.85}" text-anchor="middle">${esc(c.s.name[0]?.toUpperCase())}</text><text class="cn" x="${c.x + c.h + 1}" y="${c.y + c.h / 2 + f * 0.36}" font-size="${f}">${esc(c.label)}</text></g>`;
   }).join("")}</g>` : "";
   const nS = n.systems.length;
@@ -822,7 +848,7 @@ export class MapEngine {
     let n = this.M.byId.get(g.dataset.id!); if (!n) return;
     if (this.svg.dataset.lod === "overview") while (n.parent && n.kind !== "layer" && n.kind !== "zone" && !n.spine) n = n.parent;
     const chip = hit?.closest(".chip") as SVGGElement | null;
-    if (chip && n._o) { this.select(n.id, { hlSys: chip.dataset.tool!, fly }); this.ev.onSystem?.(chip.dataset.tool!); return; }
+    if (chip?.dataset.tool && n._o) { this.select(n.id, { hlSys: chip.dataset.tool!, fly }); this.ev.onSystem?.(chip.dataset.tool!); return; }
     this.select(n.id, { fly });
   }
 
@@ -875,7 +901,7 @@ export class MapEngine {
         let n = this.M.byId.get(g.dataset.id!)!;
         if (svg.dataset.lod === "overview") while (n.parent && n.kind !== "layer" && n.kind !== "zone" && !n.spine) n = n.parent;
         const chip = hit?.closest(".chip") as SVGGElement | null;
-        if (chip && n._o) {
+        if (chip?.dataset.tool && n._o) {
           this.select(n.id, { hlSys: chip.dataset.tool!, fly: n.id !== this.sel });
           this.ev.onSystem?.(chip.dataset.tool!);
           return;

@@ -89,6 +89,8 @@
 .e2e-svg .chip .cn { fill: var(--cc, var(--text)); font-weight: 500; }
 .e2e-svg .chip .avt { fill: #fff; font-weight: 700; }
 .e2e-svg .chip:hover > rect.cb { stroke: var(--c-hline); }
+.e2e-svg .chip.more > rect.cb { fill: var(--c-fill); stroke: var(--c-line); stroke-dasharray: 2 1.5; }
+.e2e-svg .chip.more .cn { fill: var(--c-ink); font-weight: 600; }
 .e2e-svg .chip.hl > rect.cb { fill: var(--sel); stroke: var(--sel); }
 .e2e-svg .chip.hl .cn { fill: #fff; }
 
