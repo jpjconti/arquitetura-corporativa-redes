@@ -25,6 +25,18 @@ import { cn } from "../lib/utils";
 import { e2eBridge } from "../e2emap/bridge";
 import "../e2emap/e2emap.css";
 
+type Level = 0 | 1 | 2;
+/** chaves de estilo editadas em cada nível: o nível 0 tem cores e fonte próprias; no nível 2 o
+ * módulo usa as cores do nível 1 e as etiquetas de sistema têm fundo, texto e fonte próprios */
+const LEVEL_KEYS: Record<Level, { fill: keyof MapStyle; stroke: keyof MapStyle; color: keyof MapStyle; size: keyof MapStyle }> = {
+  0: { fill: "ovFill", stroke: "ovStroke", color: "ovColor", size: "ovSize" },
+  1: { fill: "fill", stroke: "stroke", color: "color", size: "size" },
+  2: { fill: "fill", stroke: "stroke", color: "color", size: "size" },
+};
+const LEVEL_NAMES = ["Camadas", "Componentes", "Sistemas"];
+/** no nível 0 só aparecem camadas, molduras, barramento e elementos livres */
+const visibleAt = (lvl: Level, kind: string, spine?: boolean) =>
+  lvl !== 0 || kind === "zone" || kind === "layer" || !!spine;
 type Tool = "select" | "layer" | "box" | "block" | "zone" | "text" | "rect" | "ellipse" | "line" | "arrow" | "link";
 type Drag =
   | { t: "pan"; sx: number; sy: number; vx: number; vy: number }
@@ -76,6 +88,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const [draft, setDraft] = useState<MapElement[] | null>(null);
   const [drawBox, setDrawBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [view, setView] = useState({ x: 20, y: 20, k: 0.6 });
+  const [level, setLevel] = useState<Level>(1);
   const [msg, setMsg] = useState<string | null>(null);
   const [versions, setVersions] = useState<MapVersionRow[] | null>(null);
   const [askVersion, setAskVersion] = useState<string | null>(null);
@@ -88,7 +101,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const baseEls = useMemo(() => (data.mapElements?.length ? data.mapElements : materialize(data)), [data]);
   const els = draft ?? baseEls;
   const M = useMemo(() => buildModel({ ...data, mapElements: els }, data.settings.projectName), [data, els]);
-  const svgHtml = useMemo(() => renderStatic(M), [M]);
+  const svgHtml = useMemo(() => renderStatic(M, level), [M, level]);
   const selEl = sel ? els.find((e) => e.id === sel) : undefined;
 
   const flash = (t: string) => { setMsg(t); window.setTimeout(() => setMsg((m) => (m === t ? null : m)), 3200); };
@@ -285,7 +298,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       return { ...e, style: Object.keys(st).length ? st : undefined };
     }));
   };
-  const selectKind = (kinds: MapElementKind[]) => setSelIds(els.filter((e) => kinds.includes(e.kind)).map((e) => e.id));
+  const selectKind = (kinds: MapElementKind[]) => setSelIds(els.filter((e) => kinds.includes(e.kind) && (FREE.has(e.kind) || visibleAt(level, e.kind, M.byId.get(e.id)?.spine))).map((e) => e.id));
 
   const removeSel = (withCadastro: boolean) => {
     if (!selEl) return;
@@ -347,7 +360,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
 
   /* --- desenho de seleção e áreas de clique -------------------------------------------------- */
 
-  const hits = M.list.filter((n) => n.box).map((n) => (
+  const hits = M.list.filter((n) => n.box && visibleAt(level, n.kind, n.spine)).map((n) => (
     <rect key={n.id} data-hit={n.id} x={n.box!.x} y={n.box!.y} width={n.box!.w} height={n.box!.h} fill="transparent"
       className={cn(tool === "link" ? "cursor-crosshair" : tool === "select" ? "cursor-move" : "cursor-crosshair", linkFrom === n.id && "outline")}
       stroke={linkFrom === n.id ? "#6366f1" : "none"} strokeWidth={linkFrom === n.id ? 2 / view.k : 0} />
@@ -426,6 +439,15 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
             </React.Fragment>
           ))}
         </div>
+        <div className="flex gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]" role="group" aria-label="Nível que está sendo editado">
+          {([0, 1, 2] as Level[]).map((l) => (
+            <button key={l} aria-pressed={level === l} onClick={() => { setLevel(l); setSelIds([]); }}
+              title={`Ver e editar a aparência do nível ${l} (${LEVEL_NAMES[l]})`}
+              className={cn("h-8 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap", level === l ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>
+              {l} · {LEVEL_NAMES[l]}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]">
           <IconBtn label="Desfazer (Ctrl+Z)" onClick={undo} disabled={!past.current.length}><Undo2 size={14} /></IconBtn>
           <IconBtn label="Refazer (Ctrl+Shift+Z)" onClick={redo} disabled={!future.current.length}><Redo2 size={14} /></IconBtn>
@@ -457,7 +479,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       <div className="flex">
         {/* canvas */}
         <div ref={stageRef} className="e2e-canvas relative flex-1 overflow-hidden h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] select-none">
-          <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full touch-none" data-lod="detail" data-level="1"
+          <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full touch-none" data-lod={level === 0 ? "overview" : "detail"} data-level={level}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
             onDoubleClick={() => document.getElementById("designer-name")?.focus()}>
             <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
@@ -478,10 +500,10 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
         {/* propriedades */}
         <aside className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] p-4 space-y-4 text-[12px]" aria-label="Propriedades">
           {selIds.length > 1 ? (
-            <MultiProperties els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
+            <MultiProperties level={level} els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
               onRemove={() => { commitEls(removeEls(els, selIds)); setSel(null); }} onClear={() => setSel(null)} />
-          ) : !selEl ? <Help onSelectKind={selectKind} /> : (
-            <Properties key={selEl.id} el={selEl} data={data} els={els} M={M}
+          ) : !selEl ? <Help level={level} onSelectKind={selectKind} /> : (
+            <Properties key={selEl.id} level={level} el={selEl} data={data} els={els} M={M}
               onPatch={(p) => patch(selEl.id, p)} onStyle={(p) => patchStyle(selEl.id, p)}
               onRename={(name, cadastro) => {
                 const next: Partial<LandscapeData> = { mapElements: els.map((e) => (e.id === selEl.id ? { ...e, name } : e)) };
@@ -548,13 +570,14 @@ const SizeSelect: React.FC<{ label: string; value?: number; mixed?: boolean; onC
 );
 
 const MultiProperties: React.FC<{
-  els: MapElement[]; ids: string[]; onStyle: (p: Partial<MapStyle>) => void;
+  level: Level; els: MapElement[]; ids: string[]; onStyle: (p: Partial<MapStyle>) => void;
   onSelectKind: (k: MapElementKind[]) => void; onRemove: () => void; onClear: () => void;
-}> = ({ els, ids, onStyle, onSelectKind, onRemove, onClear }) => {
+}> = ({ level, els, ids, onStyle, onSelectKind, onRemove, onClear }) => {
   const sel = els.filter((e) => ids.includes(e.id));
   const count = new Map<string, number>(); sel.forEach((e) => count.set(KIND_LABEL[e.kind], (count.get(KIND_LABEL[e.kind]) || 0) + 1));
   const same = <K extends keyof MapStyle>(k: K) => { const v = sel.map((e) => e.style?.[k]); return v.every((x) => x === v[0]) ? { value: v[0], mixed: false } : { value: undefined, mixed: true }; };
-  const size = same("size"), sys = same("sysSize"), hasBoxes = sel.some((e) => e.kind === "box" || e.kind === "actor");
+  const K = LEVEL_KEYS[level];
+  const size = same(K.size), sys = same("sysSize"), hasBoxes = level === 2 && sel.some((e) => e.kind === "box" || e.kind === "actor");
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -563,14 +586,17 @@ const MultiProperties: React.FC<{
       </div>
       <p className="text-[11px] text-slate-500">{[...count.entries()].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ")}</p>
       <Section title="Fonte">
-        <SizeSelect label="Tamanho do título/nome" value={size.value as number | undefined} mixed={size.mixed} onChange={(v) => onStyle({ size: v })} />
+        <LevelNote level={level} />
+        <SizeSelect label="Tamanho do título/nome" value={size.value as number | undefined} mixed={size.mixed} onChange={(v) => onStyle({ [K.size]: v })} />
         {hasBoxes && <SizeSelect label="Tamanho dos sistemas" value={sys.value as number | undefined} mixed={sys.mixed} onChange={(v) => onStyle({ sysSize: v })} />}
         <p className="text-[10.5px] text-slate-500">"Padrão" volta ao tamanho automático do mapa (igual para todas as caixas do mesmo tipo).</p>
       </Section>
       <Section title="Cores">
-        <ColorRow label="Fundo" value={same("fill").value as string | undefined} onChange={(v) => onStyle({ fill: v })} />
-        <ColorRow label="Borda" value={same("stroke").value as string | undefined} onChange={(v) => onStyle({ stroke: v })} />
-        <ColorRow label="Texto" value={same("color").value as string | undefined} onChange={(v) => onStyle({ color: v })} />
+        <ColorRow label="Fundo" value={same(K.fill).value as string | undefined} onChange={(v) => onStyle({ [K.fill]: v })} />
+        <ColorRow label="Borda" value={same(K.stroke).value as string | undefined} onChange={(v) => onStyle({ [K.stroke]: v })} />
+        <ColorRow label="Texto" value={same(K.color).value as string | undefined} onChange={(v) => onStyle({ [K.color]: v })} />
+        {hasBoxes && <ColorRow label="Fundo dos sistemas" value={same("sysFill").value as string | undefined} onChange={(v) => onStyle({ sysFill: v })} />}
+        {hasBoxes && <ColorRow label="Texto dos sistemas" value={same("sysColor").value as string | undefined} onChange={(v) => onStyle({ sysColor: v })} />}
       </Section>
       <Section title="Selecionar">
         <SelectKindButtons onSelectKind={onSelectKind} />
@@ -583,8 +609,9 @@ const MultiProperties: React.FC<{
   );
 };
 
-const Help: React.FC<{ onSelectKind: (k: MapElementKind[]) => void }> = ({ onSelectKind }) => (
+const Help: React.FC<{ level: Level; onSelectKind: (k: MapElementKind[]) => void }> = ({ level, onSelectKind }) => (
   <div className="space-y-3 text-slate-600">
+    <LevelNote level={level} />
     <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400">Como desenhar</h3>
     <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
       <li><b>Camada</b>: escolha a ferramenta e arraste no canvas. Ela já entra no cadastro.</li>
@@ -603,7 +630,7 @@ const Help: React.FC<{ onSelectKind: (k: MapElementKind[]) => void }> = ({ onSel
 /* --- painel de propriedades ------------------------------------------------------------------ */
 
 interface PropsPanel {
-  el: MapElement; data: LandscapeData; els: MapElement[]; M: ReturnType<typeof buildModel>;
+  level: Level; el: MapElement; data: LandscapeData; els: MapElement[]; M: ReturnType<typeof buildModel>;
   onPatch: (p: Partial<MapElement>) => void; onStyle: (p: Partial<MapStyle>) => void;
   onRename: (name: string, cadastro: boolean) => void;
   onRemove: (withCadastro: boolean) => void; onReorder: (front: boolean) => void;
@@ -629,7 +656,7 @@ const ColorRow: React.FC<{ label: string; value?: string; onChange: (v: string |
   </div>
 );
 
-const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, onRename, onRemove, onReorder, onOpenSystem, onAddSystem, onSelect }) => {
+const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, onStyle, onRename, onRemove, onReorder, onOpenSystem, onAddSystem, onSelect }) => {
   const [name, setName] = useState(el.name);
   const st = el.style || {};
   const linkedGroup = el.kind === "layer" && el.groupId ? data.groups.find((g) => g.id === el.groupId) : undefined;
@@ -641,6 +668,9 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
   const n = M.byId.get(el.id);
   const commitName = () => { if (name !== el.name) onRename(name, alsoCadastro); };
   const isLine = !!st.points;
+  const K = LEVEL_KEYS[level], isBox = el.kind === "box" || el.kind === "actor";
+  const leveled = el.kind !== "text" && el.kind !== "link" && el.kind !== "shape"; // elementos livres são iguais em todos os níveis
+  const fk = leveled ? K.fill : "fill", sk = leveled ? K.stroke : "stroke", ck = leveled ? K.color : "color";
 
   return (
     <div className="space-y-5">
@@ -719,7 +749,8 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
 
       {/* aparência */}
       {el.kind !== "spacer" && (
-        <Section title="Aparência">
+        <Section title={leveled ? `Aparência no nível ${level}` : "Aparência"}>
+          {leveled && <LevelNote level={level} />}
           {el.kind === "shape" && (
             <div className="grid grid-cols-4 gap-1">
               {(["rect", "ellipse", "line", "arrow"] as const).map((s) => (
@@ -733,9 +764,11 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
               ))}
             </div>
           )}
-          {el.kind !== "link" && el.kind !== "text" && !isLine && <ColorRow label="Fundo" value={st.fill} onChange={(v) => onStyle({ fill: v })} />}
-          {el.kind !== "text" && <ColorRow label={el.kind === "link" || isLine ? "Cor da linha" : "Borda"} value={st.stroke} onChange={(v) => onStyle({ stroke: v })} />}
-          {el.kind !== "link" && !isLine && <ColorRow label="Texto" value={st.color} onChange={(v) => onStyle({ color: v })} />}
+          {el.kind !== "link" && el.kind !== "text" && !isLine && <ColorRow label="Fundo" value={st[fk] as string | undefined} onChange={(v) => onStyle({ [fk]: v })} />}
+          {el.kind !== "text" && <ColorRow label={el.kind === "link" || isLine ? "Cor da linha" : "Borda"} value={st[sk] as string | undefined} onChange={(v) => onStyle({ [sk]: v })} />}
+          {el.kind !== "link" && !isLine && <ColorRow label="Texto" value={st[ck] as string | undefined} onChange={(v) => onStyle({ [ck]: v })} />}
+          {isBox && level === 2 && <ColorRow label="Fundo dos sistemas" value={st.sysFill} onChange={(v) => onStyle({ sysFill: v })} />}
+          {isBox && level === 2 && <ColorRow label="Texto dos sistemas" value={st.sysColor} onChange={(v) => onStyle({ sysColor: v })} />}
           {el.kind !== "text" && (
             <label className="flex items-center gap-2 text-[11px] text-slate-600"><input type="checkbox" checked={!!st.dashed} onChange={(e) => onStyle({ dashed: e.target.checked })} /> Tracejado</label>
           )}
@@ -750,9 +783,9 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
             </div>
           )}
           {el.kind !== "text" && el.kind !== "link" && el.kind !== "shape" && (
-            <SizeSelect label="Tamanho do título/nome" value={st.size} onChange={(v) => onStyle({ size: v })} />
+            <SizeSelect label="Tamanho do título/nome" value={st[K.size] as number | undefined} onChange={(v) => onStyle({ [K.size]: v })} />
           )}
-          {(el.kind === "box" || el.kind === "actor") && (
+          {isBox && level === 2 && (
             <SizeSelect label="Tamanho dos sistemas" value={st.sysSize} onChange={(v) => onStyle({ sysSize: v })} />
           )}
           {el.kind === "text" && (
@@ -812,3 +845,11 @@ const Properties: React.FC<PropsPanel> = ({ el, data, els, M, onPatch, onStyle, 
 };
 
 const CONTAINERS_UI = new Set<MapElementKind>(["zone", "layer", "block"]);
+
+const LevelNote: React.FC<{ level: Level }> = ({ level }) => (
+  <p className="text-[10.5px] leading-relaxed text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5">
+    {level === 0 && <>Editando o <b>nível 0</b> (visão das camadas): cores e fonte valem só quando o mapa mostra as camadas.</>}
+    {level === 1 && <>Editando o <b>nível 1</b> (componentes): cores e fonte das camadas, blocos e módulos; também valem no nível 2.</>}
+    {level === 2 && <>Editando o <b>nível 2</b> (sistemas): módulos abertos com as etiquetas; fundo, texto e fonte dos sistemas são deste nível.</>}
+  </p>
+);

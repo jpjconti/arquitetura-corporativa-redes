@@ -1,6 +1,6 @@
 # FT-19 · Modo desenho (editor visual do mapa)
 
-**Status:** implementado (v2.2) · **Requisitos:** RF-150 a RF-156 · **Perfis:** admin
+**Status:** implementado (v2.2; níveis na v2.8) · **Requisitos:** RF-150 a RF-158 · **Perfis:** admin
 
 ## Objetivo
 Permitir que o administrador desenhe e mantenha o mapa sem planilha: camadas, depois módulos, depois
@@ -26,6 +26,12 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 - **Seleção múltipla** (v2.4): Shift/Ctrl/Cmd + clique soma; Shift + arrastar no fundo seleciona por
   área; Ctrl+A tudo; botões "Todas as camadas", "Todos os módulos"… Com vários selecionados: fonte,
   cores, mover juntos (arrastar ou setas) e remover do desenho.
+- **Níveis** (v2.8, RF-158): seletor **0 · Camadas / 1 · Componentes / 2 · Sistemas** na barra. O canvas
+  mostra o nível escolhido e o painel edita a aparência **daquele nível**: no 0, fundo, borda, cor e
+  tamanho do título das camadas, molduras e barramento (só aparecem no nível 0); no 1, camadas, blocos e
+  módulos (também valem no 2); no 2, os módulos abertos com as etiquetas, com fundo, texto e fonte dos
+  sistemas. Textos, formas e conexões são iguais em todos os níveis. No nível 0 só camadas, molduras e
+  barramento podem ser selecionados.
 - Desfazer/refazer, atalhos (Delete, setas, Esc), zoom pela roda, arrastar o fundo para navegar.
 - **Versões**: uma automática ao abrir; **Salvar versão** com descrição; **Versões** restaura só o
   desenho.
@@ -34,7 +40,7 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 ## Onde está no código
 - `frontend/src/components/MapDesigner.tsx` (tela, ferramentas, painel), `frontend/src/e2emap/design.ts`
   (operações puras), `engine.ts` (`drawFree`, `renderStatic`, estilos), `backend/app/routers/mapdesign.py`
-  (versões), `landscape.py` (`_sync_map`, `clean_style`), `sheet.py` (colunas Map Layer/From/To/Style).
+  (versões), `landscape.py` (`_sync_map`, `clean_style`, `STYLE_KEYS`), `sheet.py` (colunas Map Layer/From/To/Style).
 
 ## Critérios de aceite
 - Admin desenha camada → módulo → sistema e o resultado aparece no mapa, no cadastro e na planilha.
@@ -42,7 +48,7 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
 - Restaurar uma versão devolve o desenho exatamente como estava.
 
 ## Testes
-`test_design_rows_text_shape_links_and_style`, `test_only_admin_changes_drawing_and_versions_restore`;
+`test_level_styles_round_trip`, `test_design_rows_text_shape_links_and_style`, `test_only_admin_changes_drawing_and_versions_restore`;
 fluxo de tela em Playwright (camada, módulos, texto, seta, conexão, mover/desfazer, cor, versão).
 
 ## Pendências e ideias

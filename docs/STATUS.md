@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 04/12/2026 · **Versão:** 2.7 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 07/12/2026 · **Versão:** 2.8 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 
@@ -50,7 +50,7 @@ Resource) continuam onde estavam.
 | Ficha | Funcionalidade | Status |
 |-------|----------------|--------|
 | FT-01 / FT-02 | Login, sessões, perfis e usuários | implementado |
-| FT-03 | Mapa desenhado pela planilha: desenho exato (linhas de mapa) ou automático; níveis 0/1/2, Macro camadas | implementado (v2.1) |
+| FT-03 | Mapa desenhado pela planilha: desenho exato (linhas de mapa) ou automático; níveis 0/1/2; abre maximizado no nível 0; Visão geral | implementado (v2.8) |
 | FT-04 | Camadas de leitura | descontinuado |
 | FT-05 | Editor do modelo YAML | descontinuado (v2) |
 | FT-06 | Planilha: exportar, importar, modelo vazio | implementado (v2) |
@@ -59,7 +59,7 @@ Resource) continuam onde estavam.
 | FT-16 | RAG e IA (usa a ficha dos sistemas) | implementado; depende das chaves em produção |
 | FT-17 | Ficha do sistema e edição pelo mapa | implementado (v2) |
 | FT-18 | Ferramenta genérica e Nova arquitetura | implementado (v2) |
-| FT-19 | Modo desenho: editor visual do mapa, conexões, versões (admin) | implementado (v2.2) |
+| FT-19 | Modo desenho: editor visual do mapa nos níveis 0/1/2, conexões, versões (admin) | implementado (v2.2; níveis v2.8) |
 
 Planejado: RF-035 (casos de uso como caminhos sobre o mapa). Parcial: RNF-062 (desempenho validado
 com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 não medida).
