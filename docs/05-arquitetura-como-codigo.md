@@ -105,7 +105,7 @@ de camada passam a ser ignoradas. As linhas de mapa não criam camadas nem compo
 | Map Components | componentes cujos sistemas a caixa mostra, separados por ` \| `: nome, `Camada / Componente` ou Component ID |
 | Map Layer | camada do cadastro que o elemento `layer` desenha (Layer ID ou nome); módulos novos desenhados nela entram nessa camada |
 | Map From, Map To | conexão (`Map Kind` = `link`, aceita conexao/seta): Map ID de origem e de destino |
-| Map Style | `chave=valor; …`: `fill`, `stroke`, `color` (cores), `shape` (`rect`, `ellipse`, `line`, `arrow`), `dashed=1`, `arrow` (`end`, `both`, `none`), `size` (fonte do título/nome ou do texto livre), `sysSize` (fonte dos sistemas no módulo), `ovFill`, `ovStroke`, `ovColor`, `ovSize` (cores e fonte só no nível 0), `sysFill`, `sysColor` (etiquetas de sistema, nível 2), `bold=1`, `align=center`, `points=x1,y1,x2,y2` |
+| Map Style | `chave=valor; …`: `fill`, `stroke`, `color` (cores), `shape` (`rect`, `ellipse`, `line`, `arrow`), `dashed=1`, `arrow` (`end`, `both`, `none`), `size` (fonte do título/nome ou do texto livre), `sysSize` (fonte dos sistemas no módulo), `ovFill`, `ovStroke`, `ovColor`, `ovSize` (cores e fonte só no nível 0), `sysFill`, `sysColor` (etiquetas de sistema, nível 2), `route=orth` (conexão em cotovelo), `locked=1` (travado no Modo desenho), `bold=1`, `align=center`, `points=x1,y1,x2,y2` |
 
 Também há `Map Kind` = `text` (texto livre; o texto vai em Map Name) e `shape` (forma livre). Tudo
 isso normalmente é feito no **Modo desenho** (FT-19); a planilha só registra.

@@ -120,7 +120,7 @@ com **16 px no celular** (`text-base sm:text-sm`) para o iOS não dar zoom.
 **Estilo "blueprint" (v2.8, 07/12)** — substitui o azul aço sólido da v2.7, que o time achou apagado.
 Fundo branco com grade de pontos `#e3e8f0` a cada 22 px; contornos nítidos de espessura constante; só a
 família Inter no mapa; azul de engenharia em três intensidades; o **barramento é o único elemento sólido**;
-laranja `#ea580c` só na seleção (borda 2 px e etiqueta de sistema destacada); os demais elementos ficam a
+nenhum elemento em cor sólida (v2.9); laranja `#ea580c` só na seleção (borda 2 px e etiqueta de sistema destacada); os demais elementos ficam a
 28 % de opacidade durante o foco.
 
 | Elemento | Nível 0 (camadas) | Níveis 1 e 2 |
@@ -129,8 +129,12 @@ laranja `#ea580c` só na seleção (borda 2 px e etiqueta de sistema destacada);
 | Bloco | — | fundo `#f3f6fb` sem contorno; título em caixa alta `#5b6b82` |
 | Módulo | — | fundo `#edf3fe`, borda `#a9c0e6`; nome `#13325f` 600; hover `#dde9fd` com borda `#3b6fd8` |
 | Módulo aberto (nível 2) | — | fundo branco; título no canto `#13325f` 700; etiquetas brancas com borda `#d3dcea` e avatar colorido; sem sistemas → tracejado `#cdd6e3` e "Nenhum sistema cadastrado"; muitos para o zoom → "N sistemas · aproxime para ver" |
-| Barramento / camada `barra` | sólido `#1e4fb8`, borda `#173f94`, texto branco | barramento idem; camada `barra` em `#edf3fe` com título girado |
-| Moldura / domínios externos | tracejado `#9aa9bf`; rótulo em caixa alta `#64748b` | idem; caixas externas brancas tracejadas |
+| Barramento / camada `barra` | igual às camadas (v2.9): `#eaf1fd`, borda `#6b8fd1`, título `#0b2a5b` girado | `#eaf1fd` / `#edf3fe` com título girado |
+| Moldura | tracejado `#9aa9bf`; rótulo em caixa alta `#64748b` | idem |
+| Domínios externos (zona só com caixas) | cartão igual ao das camadas (v2.9) | moldura tracejada; caixas externas brancas tracejadas |
+
+**Nível 0:** título + descrição da camada (até 3 linhas, ≈ metade do título, mínimo 9); contagem na dica.
+Títulos de camada/bloco/moldura limitados ao espaço livre acima do primeiro filho (nada se sobrepõe).
 
 **Tipografia (unidades do canvas):** nível 0 até 26 (um tamanho para as camadas, o que cabe na maioria;
 camada estreita reduz só o próprio título, mínimo 9) e subtítulo ≈ metade do título; título de camada
@@ -154,7 +158,7 @@ o botão **Adicionar sistema em …** (inferior direito; acima dos controles no 
 
 **Modo desenho** (`MapDesigner`, admin): moldura índigo (`ring-indigo-100`) em volta do mapa; barra de
 ferramentas com botões de 32 px (ativo `indigo-600` com texto branco); canvas com o mesmo desenho do
-mapa e seletor de nível 0/1/2 (ativo `slate-900`); seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
+mapa, seletor Auto/0/1/2 (ativo `slate-900`), guias inteligentes rosa `#ec4899`, minimapa de 176 px no canto inferior direito, menu do botão direito e abas Propriedades/Estrutura no painel; seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
 direita com seções em caixa alta 10 px; paleta de 20 cores + seletor livre. Conexões: linha
 `slate-500` 1,3 px com seta, rótulo em pill branca; textos livres `slate-700`.
 

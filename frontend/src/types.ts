@@ -125,6 +125,10 @@ export interface MapStyle {
   sysColor?: string;
   bold?: boolean;
   align?: 'start' | 'center';
+  /** conexão: 'straight' (padrão, reta) ou 'orth' (cotovelos) */
+  route?: 'straight' | 'orth';
+  /** Modo desenho: elemento travado (não move nem redimensiona) */
+  locked?: boolean;
   /** linha/seta livre: x1, y1, x2, y2 no canvas */
   points?: [number, number, number, number];
 }

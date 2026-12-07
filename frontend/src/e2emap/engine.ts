@@ -37,6 +37,8 @@ export interface MapNode {
   chip?: { font: number; items: { x: number; y: number; w: number; h: number; label: string; s: Sys }[] } | null;
   stats: { caps: number; sys: number; gaps: number };
   el?: SVGGElement; _o?: boolean;
+  /** espaço livre entre o topo do contêiner e o primeiro filho (limita o tamanho do título) */
+  head?: number;
 }
 export interface Model {
   title: string; root: MapNode; byId: Map<string, MapNode>; list: MapNode[]; caps: MapNode[];
@@ -268,6 +270,14 @@ function finish(root: MapNode, title: string, exact: boolean): Model {
   const fits = caps.filter((c) => c.systems.length && !c.spine).map((c) => chipFit(c, TYPE.chipMax)?.f ?? 0).sort((a, b) => a - b);
   const chipG = fits.length ? Math.max(TYPE.chipMin, fits[Math.floor((fits.length - 1) * 0.3)]) : TYPE.chipMax;
   caps.forEach((c) => { c.chip = chipLayout(c, chipG); });
+  chipGlobal = chipG;
+  // espaço livre acima do primeiro filho: o título do contêiner não pode passar dele (sem sobreposição)
+  list.forEach((n) => {
+    // só filhos desenhados dentro do contêiner (no desenho exato um filho pode estar em outro lugar)
+    const kids = (n.children || []).filter((c) => c.box && !c.spacer && n.box && c.box.y >= n.box.y - 0.5 && c.box.y < n.box.y + n.box.h
+      && c.box.x >= n.box.x - 0.5 && c.box.x + c.box.w <= n.box.x + n.box.w + 0.5);
+    if (n.box && kids.length) n.head = Math.min(...kids.map((c) => c.box!.y)) - n.box.y;
+  });
   [root, ...list].forEach((n) => {
     const cs = subtree(n).filter((x) => x.kind === "capability" || x.kind === "actor");
     const names = new Set(cs.flatMap((c) => c.systems.map((s) => s.toolId)));
@@ -312,7 +322,7 @@ function chipFit(n: MapNode, max: number) {
 function chipFitW(n: MapNode, max: number, minChars: number) {
   const S = n.systems, b = n.box!, v = n.vertical;
   for (let f = max; f >= 2.6; f -= 0.2) {
-    const head = v ? 4 : openTitle(f) + 5.5;
+    const head = v ? 4 : openTitle(n.style?.sysSize ?? max) + 5.5;
     const ix = b.x + (v ? 16 : 4), iy = b.y + head, iw = b.w - (v ? 20 : 8), ih = b.h - head - 4;
     const chH = f * 1.95;
     for (let c = 1; c <= S.length; c++) {
@@ -351,6 +361,8 @@ function chipLayout(n: MapNode, global: number) {
 const TYPE = { ov: 26, ovMin: 9, sub: 10, layer: 11.5, layerMin: 8, block: 6.8, capMax: 10, capMin: 5.5, chipMax: 6.5, chipMin: 3.6, rel: 7 };
 /** nível forçado no desenho estático do editor (2 = módulos abertos com os sistemas) */
 let staticLevel: 0 | 1 | 2 = 1;
+/** fonte das etiquetas de sistema no mapa inteiro (o título do módulo aberto acompanha) */
+let chipGlobal: number = TYPE.chipMax;
 let capFs = new Map<string, number>();
 let ovFs: number = TYPE.ov, capG = 7;
 const capLabelBox = (b: Box) => ({ w: b.w - 10, h: b.h - 6 });
@@ -383,6 +395,25 @@ function badge(x: number, y: number, txt: string | number, fs: number) {
   const w = String(txt).length * fs * 0.62 + fs * 1.4, h = fs * 1.7;
   return `<g class="lb"><rect x="${x - w}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}"/><text x="${x - w / 2}" y="${y + fs * 0.36}" font-size="${fs}" text-anchor="middle">${esc(txt)}</text></g>`;
 }
+/** quebra o texto em até `max` linhas de largura `w` (reticências na última) */
+function clampLines(text: string, w: number, fs: number, max: number, cw = 0.55) {
+  const maxC = Math.max(4, Math.floor(w / (fs * cw))), out: string[] = [];
+  let cur = "";
+  for (const wd of String(text).trim().split(/\s+/)) {
+    const t = cur ? cur + " " + wd : wd;
+    if (t.length <= maxC) { cur = t; continue; }
+    if (cur) out.push(cur);
+    cur = wd.length > maxC ? wd.slice(0, maxC - 1) + "…" : wd;
+    if (out.length === max) break;
+  }
+  if (cur && out.length < max) out.push(cur);
+  if (out.length === max && out.join(" ").length < text.trim().length) out[max - 1] = out[max - 1].replace(/\s*\S*$/, "").slice(0, maxC - 1) + "…";
+  return out;
+}
+
+/** nível 0: subtítulo da caixa = descrição (ou, sem descrição, a contagem) */
+const ovSub = (n: MapNode, counts: string) => (n.desc || "").trim() || counts;
+
 function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
   const b = n.box!;
   // tamanho escolhido no Modo desenho: a visão geral acompanha na mesma proporção
@@ -394,19 +425,22 @@ function overviewBlock(n: MapNode, title: string, sub: string, rot = false) {
     return `<g class="ov" transform="rotate(-90 ${cx} ${cy})">${textLines(t.lines, cx, cy, t.fs, "ot")}</g>`;
   }
   const ov = wrap(title, b.w - 24, b.h * 0.62, ovF, Math.min(ovF, TYPE.ovMin), 0.6);
-  const sfs = Math.min(13, Math.max(8.5, ov.fs * 0.52));
-  const showSub = !!sub && sub.length * sfs * 0.55 < b.w - 16 && b.h > ov.lines.length * ov.fs * 1.15 + sfs * 2.6;
-  const total = ov.lines.length * ov.fs * 1.15 + (showSub ? sfs * 1.9 : 0);
-  const top = b.y + b.h / 2 - total / 2;
-  const cy = top + ov.lines.length * ov.fs * 1.15 / 2;
-  const subEl = showSub ? `<text class="os" x="${b.x + b.w / 2}" y="${top + ov.lines.length * ov.fs * 1.15 + sfs * 1.2}" font-size="${sfs}" text-anchor="middle">${esc(sub)}</text>` : "";
-  return `<g class="ov">${textLines(ov.lines, b.x + b.w / 2, cy, ov.fs, "ot")}${subEl}</g>`;
+  const sfs = Math.min(13, Math.max(9, ov.fs * 0.5));
+  const titleH = ov.lines.length * ov.fs * 1.15, room = b.h - titleH - 14;
+  // descrição em até 3 linhas, no espaço que sobra abaixo do título
+  const maxL = Math.max(0, Math.min(3, Math.floor((room - sfs * 0.6) / (sfs * 1.3))));
+  const subLines = sub && maxL ? clampLines(sub, b.w - 28, sfs, maxL) : [];
+  const subH = subLines.length ? subLines.length * sfs * 1.3 + sfs * 0.6 : 0;
+  const top = b.y + b.h / 2 - (titleH + subH) / 2;
+  const cy = top + titleH / 2, cx = b.x + b.w / 2;
+  const subEl = subLines.length ? `<text class="os" x="${cx}" y="${top + titleH + sfs * 1.35}" font-size="${sfs}" text-anchor="middle">${subLines.map((l, i) => `<tspan x="${cx}" dy="${i ? sfs * 1.3 : 0}">${esc(l)}</tspan>`).join("")}</text>` : "";
+  return `<g class="ov">${textLines(ov.lines, cx, cy, ov.fs, "ot")}${subEl}</g>`;
 }
 
 /** Dica nativa (<title>) ao passar o mouse: nome, descrição e situação no cadastro. */
 function tip(n: MapNode) {
   const lines = [n.name];
-  if (n.desc) lines.push(n.desc);
+  if (n.desc && (n.kind === "capability" || n.kind === "actor" || n.kind === "block")) lines.push(n.desc);
   if (n.kind === "capability" || n.kind === "actor") lines.push(n.systems.length ? `${n.systems.length} sistema(s): ${n.systems.map((s) => s.name).join(", ")}`
     : "Nenhum sistema cadastrado");
   else if (n.stats) lines.push(`${n.stats.caps} componentes · ${n.stats.sys} sistemas · ${n.stats.gaps} lacunas`);
@@ -442,8 +476,10 @@ function drawNodeBase(n: MapNode) {
   const base = `<rect class="b" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${rx}"/>`;
   if (n.kind === "zone") {
     // cartão escuro: camada no estilo "externo", ou zona da raiz só com caixas em grade (desenho exato)
-    const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.at));
-    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + 6 + (n.style?.size ?? 8.5)}" font-size="${n.style?.size ?? 8.5}">${esc(n.name.toUpperCase())}</text>${top ? overviewBlock(n, n.name, `${n.children!.length} itens`) : ""}</g>`;
+    // zona da raiz que só tem caixas (sem camadas dentro) vira um cartão no nível 0, como as camadas
+    const top = !!n.ext || (n.parent?.kind === "root" && !!n.children?.length && !n.children.some((c) => c.kind === "layer" || c.kind === "zone"));
+    const zf = Math.min(n.style?.size ?? 8.5, n.head ? Math.max(5, n.head * 0.62) : 99);
+    return `<g class="n zone${top ? " top" : ""}" data-id="${esc(n.id)}">${tip(n)}${base}<text class="zt" x="${b.x + 10}" y="${b.y + Math.min(6, (n.head ?? 99) * 0.2) + zf}" font-size="${zf}">${esc(fit(n.name.toUpperCase(), b.w - 16, zf, 0.72))}</text>${top ? overviewBlock(n, n.name, ovSub(n, `${n.children!.length} itens`)) : ""}</g>`;
   }
   if (n.kind === "layer" && n.bar) {
     const t = wrap(n.name, b.h - 24, 18 + ((n.style?.size ?? 0) > TYPE.layer ? n.style!.size! - TYPE.layer : 0), n.style?.size ?? TYPE.layer + 1, 6, 0.58), cx = b.x + 13, cy = b.y + b.h / 2;
@@ -451,11 +487,16 @@ function drawNodeBase(n: MapNode) {
   }
   if (n.kind === "layer") {
     const bw = String(n.stats.caps).length * 6.5 * 0.62 + 6.5 * 1.4 + 14, room = b.w - 9 - bw;
-    const want = n.style?.size ?? TYPE.layer, lf = n.style?.size ?? Math.max(TYPE.layerMin, Math.min(want, room / (n.name.length * 0.58)));
-    const t = fit(n.name, room, lf, 0.58);
-    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${b.y + 5 + want}" font-size="${lf}">${esc(t)}</text>${badge(b.x + b.w - 8, b.y + 4 + want * 0.62, n.stats.caps, 6.5)}${overviewBlock(n, n.name, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`)}</g>`;
+    // tamanho pedido (Modo desenho) ou padrão, limitado à largura e ao espaço acima dos filhos
+    const cap = n.head ? Math.max(6, (n.head - 4) / 1.05) : 99, want = Math.min(n.style?.size ?? TYPE.layer, cap);
+    const lf = Math.max(Math.min(TYPE.layerMin, want), Math.min(want, room / (n.name.length * 0.58)));
+    const t = fit(n.name, room, lf, 0.58), ty = b.y + Math.min(5, Math.max(2, ((n.head ?? 99) - want) / 2)) + want * 0.92;
+    return `<g class="n layer" data-id="${esc(n.id)}">${tip(n)}${base}<text class="lt" x="${b.x + 9}" y="${ty}" font-size="${lf}">${esc(t)}</text>${badge(b.x + b.w - 8, ty - want * 0.33, n.stats.caps, Math.min(6.5, want * 0.7))}${overviewBlock(n, n.name, ovSub(n, `${n.stats.caps} componentes · ${n.stats.sys} sistemas`))}</g>`;
   }
-  if (n.kind === "block") { const bf = n.style?.size ?? TYPE.block; return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + 3.9 + bf}" font-size="${bf}">${esc(fit(n.name.toUpperCase(), b.w - 10, bf, 0.68))}</text></g>`; }
+  if (n.kind === "block") {
+    const bf = Math.min(n.style?.size ?? TYPE.block, n.head ? Math.max(4, (n.head - 2.5) / 1.1) : 99);
+    return `<g class="n block" data-id="${esc(n.id)}">${tip(n)}${base}<text class="bt" x="${b.x + 5}" y="${b.y + Math.min(3.9, Math.max(1.5, ((n.head ?? 99) - bf) / 2)) + bf * 0.9}" font-size="${bf}">${esc(fit(n.name.toUpperCase(), b.w - 10, bf, 0.72))}</text></g>`;
+  }
   const up = n.name.toUpperCase();
   let lbl: string, tl: string;
   if (n.vertical) {
@@ -467,7 +508,7 @@ function drawNodeBase(n: MapNode) {
     const lb = capLabelBox(b), g = n.style?.size ?? capFs.get(n.parent!.id) ?? capG;
     const t = wrap(n.name, lb.w, lb.h, g, n.style?.size ?? Math.min(g, TYPE.capMin), 0.6);
     lbl = textLines(t.lines, b.x + b.w / 2, b.y + b.h / 2, t.fs, "lbl");
-    const tf = openTitle(n.chip?.font ?? TYPE.chipMin);
+    const tf = openTitle(n.style?.sysSize ?? chipGlobal);
     tl = `<text class="tl" x="${b.x + 4}" y="${b.y + 2.6 + tf}" font-size="${tf}">${esc(fit(n.name, b.w - 8, tf, 0.62))}</text>`;
   }
   const chips = n.chip ? `<g class="chips">${n.chip.items.map((c) => {
@@ -504,6 +545,28 @@ export function linkPoints(a: Box, b: Box) {
   return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y };
 }
 
+/**
+ * Geometria da conexão: reta entre as bordas ("straight", padrão) ou em cotovelo ("orth", como o
+ * conector ortogonal do draw.io), saindo pelo lado voltado para o destino. `d` é o caminho SVG,
+ * (mx, my) o ponto do rótulo.
+ */
+export function linkGeom(a: Box, b: Box, route?: string) {
+  if (route !== "orth") {
+    const p = linkPoints(a, b);
+    return { d: `M${p.x1},${p.y1} L${p.x2},${p.y2}`, mx: (p.x1 + p.x2) / 2, my: (p.y1 + p.y2) / 2 };
+  }
+  const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const dx = bc.x - ac.x, dy = bc.y - ac.y;
+  // sem sobreposição na horizontal: sai pelos lados; senão, por cima/baixo
+  const horiz = a.x + a.w < b.x || b.x + b.w < a.x ? true : a.y + a.h < b.y || b.y + b.h < a.y ? false : Math.abs(dx) >= Math.abs(dy);
+  if (horiz) {
+    const x1 = dx >= 0 ? a.x + a.w : a.x, x2 = dx >= 0 ? b.x : b.x + b.w, mx = (x1 + x2) / 2;
+    return { d: `M${x1},${ac.y} H${mx} V${bc.y} H${x2}`, mx, my: (ac.y + bc.y) / 2 };
+  }
+  const y1 = dy >= 0 ? a.y + a.h : a.y, y2 = dy >= 0 ? b.y : b.y + b.h, my = (y1 + y2) / 2;
+  return { d: `M${ac.x},${y1} V${my} H${bc.x} V${y2}`, mx: (ac.x + bc.x) / 2, my };
+}
+
 const markerId = (c: string) => "ah-" + c.replace(/[^a-z0-9]/gi, "");
 export function markerDefs(colors: string[]) {
   return `<defs>${[...new Set(colors)].map((c) => `<marker id="${markerId(c)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${esc(c)}"/></marker>`).join("")}</defs>`;
@@ -521,9 +584,11 @@ export function drawFree(M: Model, e: MapElement): string {
   if (e.kind === "link") {
     const a = e.sourceId && boxOfElement(M, e.sourceId), b = e.targetId && boxOfElement(M, e.targetId);
     if (!a || !b) return "";
-    const p = linkPoints(a, b), mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2;
+    const g = linkGeom(a, b, st?.route), mx = g.mx, my = g.my;
     const lbl = e.name ? (() => { const w = Math.min(160, e.name.length * 3.9 + 10); return `<rect class="lkb" x="${mx - w / 2}" y="${my - 6}" width="${w}" height="12" rx="6"/><text class="lkt" x="${mx}" y="${my + 2.4}" font-size="6.6" text-anchor="middle">${esc(fit(e.name, w - 6, 6.6))}</text>`; })() : "";
-    return `<g class="lk" data-el="${esc(e.id)}">${drawLine(p.x1, p.y1, p.x2, p.y2, st, "end")}${lbl}</g>`;
+    const c = st?.stroke || LINK_C, ar = st?.arrow || "end";
+    const mk = ar === "none" ? "" : ` marker-end="url(#${markerId(c)})"${ar === "both" ? ` marker-start="url(#${markerId(c)})"` : ""}`;
+    return `<g class="lk" data-el="${esc(e.id)}"><path d="${g.d}" fill="none" stroke="${esc(c)}" stroke-width="1.3" stroke-linejoin="round"${st?.dashed ? ' stroke-dasharray="4 3"' : ""}${mk}/>${lbl}</g>`;
   }
   if (!e.at) return "";
   const [x, y, w, h] = e.at;
@@ -547,6 +612,14 @@ export function drawFree(M: Model, e: MapElement): string {
 
 export function extraColors(M: Model) {
   return [LINK_C, SHAPE_C, ...M.extras.map((e) => e.style?.stroke).filter(Boolean) as string[]];
+}
+
+/** Nível que o zoom `k` mostra (mesma regra do mapa): 0 se o nome do módulo ficaria ilegível,
+ * 2 se as etiquetas de sistema já ficam legíveis, 1 entre os dois. Usado no Modo desenho em "Auto". */
+export function zoomLevels(M: Model) {
+  computeTypography(M);
+  const cap = capG, chip = chipGlobal;
+  return (k: number): 0 | 1 | 2 => (cap * k < 7.5 ? 0 : chip * k >= 7.5 ? 2 : 1);
 }
 
 /** SVG estático do desenho (editor): mesmos desenhos do mapa, sem zoom semântico */

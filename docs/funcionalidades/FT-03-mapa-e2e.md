@@ -1,6 +1,6 @@
 # FT-03 · Mapa navegável desenhado pela planilha
 
-**Status:** implementado (v2) · **Requisitos:** RF-020 a RF-027, RF-036, RF-101, RF-111 a RF-113, RF-164 a RF-166, RNF-020, RNF-031, RNF-061 · **Perfis:** todos
+**Status:** implementado (v2) · **Requisitos:** RF-020 a RF-027, RF-036, RF-101, RF-111 a RF-113, RF-164 a RF-169, RNF-020, RNF-031, RNF-061 · **Perfis:** todos
 
 ## Objetivo
 Explorar a arquitetura com zoom, do panorama das camadas até os sistemas de cada componente, num
@@ -25,6 +25,8 @@ desenho que nasce do cadastro (a planilha) e serve para qualquer arquitetura.
 - **Entrada** (v2.8, RF-164): o mapa ocupa a altura que sobra na tela, com o desenho inteiro
   enquadrado e no nível 0; nome, ambiente, versão, data e status do projeto ficam no cabeçalho do mapa.
   Botão de **tela cheia**. Com o desenho inteiro na tela, o modo Auto sempre mostra o nível 0.
+- **Nível 0** (v2.9, RF-167/RF-168): todas as caixas no mesmo tom (barramento e domínios externos
+  inclusive); cada camada mostra a **descrição**; a contagem de componentes e sistemas fica na dica.
 - **Visão geral** (v2.8, RF-165): botão (ícone de casa) que centraliza o desenho, limpa a seleção e volta
   ao nível 0; tecla **0** faz o mesmo. No celular, é o botão destacado no canto inferior direito.
 - **Zoom**: roda do mouse, pinça, duplo clique, botões − / % / + / ajustar. **Foco**: clique numa caixa

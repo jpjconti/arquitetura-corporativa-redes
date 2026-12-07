@@ -158,3 +158,118 @@ export function bringToFront(els: MapElement[], id: string): MapElement[] {
 export function sendToBack(els: MapElement[], id: string): MapElement[] {
   const el = els.find((e) => e.id === id); return el ? [el, ...els.filter((e) => e.id !== id)] : els;
 }
+
+/* --- Edição estilo draw.io / Excalidraw (RF-170 a RF-176) ------------------------------------ */
+
+/** Elementos selecionados + filhos, prontos para copiar (sem os que já vêm dentro de outro). */
+export function copyEls(els: MapElement[], ids: string[]): MapElement[] {
+  const all = new Set<string>();
+  ids.forEach((id) => { all.add(id); descendants(els, id).forEach((d) => all.add(d)); });
+  // conexões só vão junto se as duas pontas foram copiadas
+  els.forEach((e) => { if (e.kind === "link" && all.has(e.sourceId || "") && all.has(e.targetId || "")) all.add(e.id); });
+  return els.filter((e) => all.has(e.id) && (e.kind !== "link" || (all.has(e.sourceId || "") && all.has(e.targetId || ""))));
+}
+
+/**
+ * Cola uma cópia com ids novos, deslocada (dx, dy). Caixas que fluíam na grade ganham a posição
+ * atual (`at`). A cópia de uma camada não fica ligada à camada do cadastro (para não haver duas
+ * camadas com a mesma ligação); módulos continuam mostrando os mesmos componentes.
+ */
+export function pasteEls(els: MapElement[], M: Model, clip: MapElement[], dx: number, dy: number): { els: MapElement[]; ids: string[] } {
+  const map = new Map<string, string>();
+  clip.forEach((e) => map.set(e.id, uid(e.kind === "link" ? "conexao" : e.kind)));
+  const roots: string[] = [];
+  const copies = clip.map((e) => {
+    const b = e.at ? { x: e.at[0], y: e.at[1], w: e.at[2], h: e.at[3] } : M.byId.get(e.id)?.box;
+    const c: MapElement = { ...e, id: map.get(e.id)! };
+    if (b && e.kind !== "link" && !e.style?.points) c.at = rnd({ x: b.x + dx, y: b.y + dy, w: b.w, h: b.h });
+    if (e.style?.points) {
+      const [x1, y1, x2, y2] = e.style.points;
+      c.style = { ...e.style, points: [x1 + dx, y1 + dy, x2 + dx, y2 + dy] };
+      c.at = lineBox(c.style.points!);
+    }
+    c.parentId = e.parentId && map.has(e.parentId) ? map.get(e.parentId) : e.parentId;
+    if (e.kind === "link") { c.sourceId = map.get(e.sourceId!); c.targetId = map.get(e.targetId!); }
+    if (e.kind === "layer") delete c.groupId;
+    if (!e.parentId || !map.has(e.parentId)) roots.push(c.id);
+    return c;
+  });
+  return { els: [...els, ...copies], ids: roots.filter((id) => copies.find((c) => c.id === id)?.kind !== "link") };
+}
+
+export type AlignMode = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/** Alinha os selecionados pela borda/centro do conjunto (como o draw.io). Travados não se movem. */
+export function alignEls(els: MapElement[], M: Model, ids: string[], mode: AlignMode): MapElement[] {
+  const items = movable(els, M, ids);
+  if (items.length < 2) return els;
+  const x0 = Math.min(...items.map((i) => i.b.x)), x1 = Math.max(...items.map((i) => i.b.x + i.b.w));
+  const y0 = Math.min(...items.map((i) => i.b.y)), y1 = Math.max(...items.map((i) => i.b.y + i.b.h));
+  return items.reduce((acc, { id, b }) => {
+    const dx = mode === "left" ? x0 - b.x : mode === "right" ? x1 - (b.x + b.w) : mode === "center" ? (x0 + x1) / 2 - (b.x + b.w / 2) : 0;
+    const dy = mode === "top" ? y0 - b.y : mode === "bottom" ? y1 - (b.y + b.h) : mode === "middle" ? (y0 + y1) / 2 - (b.y + b.h / 2) : 0;
+    return dx || dy ? moveBy(acc, M, id, dx, dy) : acc;
+  }, els);
+}
+
+/** Distribui os selecionados com o mesmo espaço entre eles, na horizontal ou na vertical. */
+export function distributeEls(els: MapElement[], M: Model, ids: string[], axis: "h" | "v"): MapElement[] {
+  const items = movable(els, M, ids).sort((a, b) => (axis === "h" ? a.b.x - b.b.x : a.b.y - b.b.y));
+  if (items.length < 3) return els;
+  const first = items[0].b, last = items[items.length - 1].b;
+  const total = axis === "h" ? last.x + last.w - first.x : last.y + last.h - first.y;
+  const sizes = items.reduce((n, i) => n + (axis === "h" ? i.b.w : i.b.h), 0);
+  const gap = (total - sizes) / (items.length - 1);
+  let pos = axis === "h" ? first.x : first.y;
+  return items.reduce((acc, { id, b }) => {
+    const d = pos - (axis === "h" ? b.x : b.y);
+    pos += (axis === "h" ? b.w : b.h) + gap;
+    return Math.abs(d) > 0.5 ? moveBy(acc, M, id, axis === "h" ? d : 0, axis === "v" ? d : 0) : acc;
+  }, els);
+}
+
+/** Mesma largura/altura do primeiro selecionado. */
+export function sameSize(els: MapElement[], M: Model, ids: string[], dim: "w" | "h"): MapElement[] {
+  const items = movable(els, M, ids);
+  if (items.length < 2) return els;
+  const ref = items[0].b;
+  return items.slice(1).reduce((acc, { id, b }) => setRect(acc, M, id, { ...b, w: dim === "w" ? ref.w : b.w, h: dim === "h" ? ref.h : b.h }), els);
+}
+
+function movable(els: MapElement[], M: Model, ids: string[]) {
+  return ids.map((id) => ({ id, el: els.find((e) => e.id === id), b: boxOf(M, els, id) }))
+    .filter((i): i is { id: string; el: MapElement; b: Box } => !!i.el && !!i.b && i.el.kind !== "link" && !i.el.style?.locked);
+}
+
+export interface Guide { x?: number; y?: number; from: number; to: number }
+
+/**
+ * Guias inteligentes (como no draw.io): ao mover, encaixa as bordas e o centro do conjunto nas
+ * bordas e centros das outras caixas visíveis, se estiverem a menos de `tol`. Devolve o deslocamento
+ * corrigido e as linhas-guia para desenhar.
+ */
+export function smartSnap(moving: Box, others: Box[], dx: number, dy: number, tol: number) {
+  const b = { x: moving.x + dx, y: moving.y + dy, w: moving.w, h: moving.h };
+  const xs = [b.x, b.x + b.w / 2, b.x + b.w], ys = [b.y, b.y + b.h / 2, b.y + b.h];
+  let bestX: { d: number; v: number; o: Box } | null = null, bestY: { d: number; v: number; o: Box } | null = null;
+  for (const o of others) {
+    for (const ox of [o.x, o.x + o.w / 2, o.x + o.w]) for (const x of xs) {
+      const d = ox - x; if (Math.abs(d) <= tol && (!bestX || Math.abs(d) < Math.abs(bestX.d))) bestX = { d, v: ox, o };
+    }
+    for (const oy of [o.y, o.y + o.h / 2, o.y + o.h]) for (const y of ys) {
+      const d = oy - y; if (Math.abs(d) <= tol && (!bestY || Math.abs(d) < Math.abs(bestY.d))) bestY = { d, v: oy, o };
+    }
+  }
+  const ndx = dx + (bestX?.d ?? 0), ndy = dy + (bestY?.d ?? 0), guides: Guide[] = [];
+  const fb = { x: moving.x + ndx, y: moving.y + ndy, w: moving.w, h: moving.h };
+  if (bestX) guides.push({ x: bestX.v, from: Math.min(fb.y, bestX.o.y) - 6, to: Math.max(fb.y + fb.h, bestX.o.y + bestX.o.h) + 6 });
+  if (bestY) guides.push({ y: bestY.v, from: Math.min(fb.x, bestY.o.x) - 6, to: Math.max(fb.x + fb.w, bestY.o.x + bestY.o.w) + 6 });
+  return { dx: ndx, dy: ndy, guides };
+}
+
+/** Caixa que envolve vários retângulos. */
+export function unionBox(bs: Box[]): Box | null {
+  if (!bs.length) return null;
+  const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y));
+  return { x: x0, y: y0, w: Math.max(...bs.map((b) => b.x + b.w)) - x0, h: Math.max(...bs.map((b) => b.y + b.h)) - y0 };
+}

@@ -13,19 +13,24 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   MousePointer2, Layers, Box, Boxes, SquareDashed, Type, Square, Circle, Minus, MoveRight, Spline,
   Undo2, Redo2, Save, History, ZoomIn, ZoomOut, Maximize2, X, Trash2, Plus, ArrowUpToLine, ArrowDownToLine, Link2,
+  CopyPlus, Lock, Unlock, Download, Upload, ListTree, SlidersHorizontal, Magnet, Focus,
 } from "lucide-react";
+import { AlignBar, ContextMenu, MenuItem, Minimap, Outline } from "./DesignerParts";
 import type { Category, Group, LandscapeData, MapElement, MapElementKind, MapStyle } from "../types";
-import { buildModel, renderStatic, linkPoints, FREE, type Box as R } from "../e2emap/engine";
+import { buildModel, renderStatic, linkGeom, zoomLevels, FREE, type Box as R } from "../e2emap/engine";
 import {
-  materialize, moveBy, moveMany, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
-  freeze, bringToFront, sendToBack, uid, snap, lineBox,
+  materialize, moveMany, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
+  freeze, bringToFront, sendToBack, uid, snap, lineBox, copyEls, pasteEls, alignEls, distributeEls, sameSize, smartSnap, unionBox,
+  type AlignMode, type Guide,
 } from "../e2emap/design";
+import { toDrawio, fromDrawio, toSvg, svgToPng, download } from "../e2emap/interop";
 import { listMapVersions, restoreMapVersion, saveMapVersion, type MapVersionRow } from "../services/api";
 import { cn } from "../lib/utils";
 import { e2eBridge } from "../e2emap/bridge";
 import "../e2emap/e2emap.css";
 
 type Level = 0 | 1 | 2;
+type LevelMode = Level | "auto";
 /** chaves de estilo editadas em cada nível: o nível 0 tem cores e fonte próprias; no nível 2 o
  * módulo usa as cores do nível 1 e as etiquetas de sistema têm fundo, texto e fonte próprios */
 const LEVEL_KEYS: Record<Level, { fill: keyof MapStyle; stroke: keyof MapStyle; color: keyof MapStyle; size: keyof MapStyle }> = {
@@ -40,25 +45,26 @@ const visibleAt = (lvl: Level, kind: string, spine?: boolean) =>
 type Tool = "select" | "layer" | "box" | "block" | "zone" | "text" | "rect" | "ellipse" | "line" | "arrow" | "link";
 type Drag =
   | { t: "pan"; sx: number; sy: number; vx: number; vy: number }
-  | { t: "move"; id: string; ids: string[]; sx: number; sy: number; moved: boolean }
+  | { t: "move"; id: string; ids: string[]; sx: number; sy: number; moved: boolean; box: R | null; others: R[] }
   | { t: "marquee"; x0: number; y0: number; add: boolean }
   | { t: "resize"; id: string; dir: string; start: R; sx: number; sy: number }
   | { t: "point"; id: string; idx: 0 | 1 }
   | { t: "draw"; tool: Tool; x0: number; y0: number; x1: number; y1: number };
 
-const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string }[] = [
-  { id: "select", label: "Selecionar", icon: MousePointer2, hint: "Clique para selecionar; arraste para mover; arraste o fundo para navegar" },
-  { id: "layer", label: "Camada", icon: Layers, hint: "Arraste para desenhar a camada (cria a camada no cadastro)" },
-  { id: "box", label: "Módulo", icon: Box, hint: "Clique ou arraste dentro de uma camada (cria o componente no cadastro)" },
-  { id: "block", label: "Bloco", icon: Boxes, hint: "Agrupador dentro da camada: arraste para desenhar" },
-  { id: "zone", label: "Moldura", icon: SquareDashed, hint: "Moldura tracejada com título, em volta de camadas" },
-  { id: "text", label: "Texto", icon: Type, hint: "Clique onde o texto deve ficar" },
-  { id: "rect", label: "Retângulo", icon: Square, hint: "Arraste para desenhar" },
-  { id: "ellipse", label: "Elipse", icon: Circle, hint: "Arraste para desenhar" },
-  { id: "line", label: "Linha", icon: Minus, hint: "Arraste do início ao fim" },
-  { id: "arrow", label: "Seta", icon: MoveRight, hint: "Arraste do início ao fim" },
-  { id: "link", label: "Conexão", icon: Spline, hint: "Clique na caixa de origem e depois na de destino" },
+const TOOLS: { id: Tool; label: string; icon: React.ElementType; hint: string; key: string }[] = [
+  { id: "select", label: "Selecionar", icon: MousePointer2, key: "V", hint: "Clique para selecionar; arraste para mover; espaço + arrastar (ou botão do meio) navega" },
+  { id: "layer", label: "Camada", icon: Layers, key: "1", hint: "Arraste para desenhar a camada (cria a camada no cadastro)" },
+  { id: "box", label: "Módulo", icon: Box, key: "2", hint: "Clique ou arraste dentro de uma camada (cria o componente no cadastro)" },
+  { id: "block", label: "Bloco", icon: Boxes, key: "3", hint: "Agrupador dentro da camada: arraste para desenhar" },
+  { id: "zone", label: "Moldura", icon: SquareDashed, key: "4", hint: "Moldura tracejada com título, em volta de camadas" },
+  { id: "text", label: "Texto", icon: Type, key: "T", hint: "Clique onde o texto deve ficar" },
+  { id: "rect", label: "Retângulo", icon: Square, key: "R", hint: "Arraste para desenhar" },
+  { id: "ellipse", label: "Elipse", icon: Circle, key: "O", hint: "Arraste para desenhar" },
+  { id: "line", label: "Linha", icon: Minus, key: "L", hint: "Arraste do início ao fim" },
+  { id: "arrow", label: "Seta", icon: MoveRight, key: "A", hint: "Arraste do início ao fim" },
+  { id: "link", label: "Conexão", icon: Spline, key: "C", hint: "Clique na caixa de origem e depois na de destino" },
 ];
+const TOOL_BY_KEY = new Map(TOOLS.map((t) => [t.key.toLowerCase(), t.id]));
 const KIND_LABEL: Record<MapElementKind, string> = {
   zone: "Moldura", layer: "Camada", block: "Bloco", box: "Módulo", actor: "Caixa externa", spacer: "Espaço",
   text: "Texto", shape: "Forma", link: "Conexão",
@@ -88,7 +94,18 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const [draft, setDraft] = useState<MapElement[] | null>(null);
   const [drawBox, setDrawBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [view, setView] = useState({ x: 20, y: 20, k: 0.6 });
-  const [level, setLevel] = useState<Level>(1);
+  const [levelMode, setLevelMode] = useState<LevelMode>("auto");
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [snapOn, setSnapOn] = useState(true);
+  const [panel, setPanel] = useState<"props" | "tree">("props");
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [inline, setInline] = useState<{ id: string; value: string } | null>(null);
+  const [ioMenu, setIoMenu] = useState<"export" | "import" | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ els: MapElement[]; skipped: number; name: string } | null>(null);
+  const spaceDown = useRef(false);
+  const clip = useRef<MapElement[]>([]);
+  const pasteN = useRef(0);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [versions, setVersions] = useState<MapVersionRow[] | null>(null);
   const [askVersion, setAskVersion] = useState<string | null>(null);
@@ -101,6 +118,9 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const baseEls = useMemo(() => (data.mapElements?.length ? data.mapElements : materialize(data)), [data]);
   const els = draft ?? baseEls;
   const M = useMemo(() => buildModel({ ...data, mapElements: els }, data.settings.projectName), [data, els]);
+  const levelAt = useMemo(() => zoomLevels(M), [M]);
+  // "Auto": o nível segue o zoom, como no mapa (aproximar entra nos componentes e depois nos sistemas)
+  const level: Level = levelMode === "auto" ? levelAt(view.k) : levelMode;
   const svgHtml = useMemo(() => renderStatic(M, level), [M, level]);
   const selEl = sel ? els.find((e) => e.id === sel) : undefined;
 
@@ -184,6 +204,12 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   /* --- ponteiro ---------------------------------------------------------------------------- */
 
   const onDown = (ev: React.PointerEvent) => {
+    setMenu(null); setIoMenu(null);
+    // navegar: botão do meio, ou espaço + arrastar (como no draw.io e no Excalidraw)
+    if (ev.button === 1 || (ev.button === 0 && spaceDown.current)) {
+      ev.preventDefault(); svgRef.current!.setPointerCapture(ev.pointerId);
+      drag.current = { t: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y }; return;
+    }
     if (ev.button !== 0) return;
     const p = toCanvas(ev);
     const tgt = ev.target as Element;
@@ -201,6 +227,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     }
     if (tool !== "select") { drag.current = { t: "draw", tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y }; setDrawBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
     if (handle && sel) {
+      if (selEl?.style?.locked) { flash("Elemento travado."); return; }
       const h = handle.dataset.handle!;
       if (h === "p0" || h === "p1") { drag.current = { t: "point", id: sel, idx: h === "p0" ? 0 : 1 }; return; }
       const b = boxOf(M, els, sel); if (b) drag.current = { t: "resize", id: sel, dir: h, start: b, sx: p.x, sy: p.y };
@@ -211,7 +238,13 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       if (additive) { setSelIds((cur) => (cur.includes(hit) ? cur.filter((x) => x !== hit) : [...cur, hit])); return; }
       const ids = selIds.includes(hit) && selIds.length > 1 ? selIds : [hit];
       if (!selIds.includes(hit) || selIds.length === 1) setSel(hit);
-      drag.current = { t: "move", id: hit, ids, sx: p.x, sy: p.y, moved: false }; return;
+      const free = ids.filter((id) => !els.find((e) => e.id === id)?.style?.locked);
+      if (!free.length) { flash("Elemento travado: destrave no painel (ou no menu do botão direito) para mover."); return; }
+      // guias: bordas das outras caixas visíveis (menos as que se movem junto)
+      const movingSet = new Set(free.flatMap((id) => [id, ...descendants(els, id)]));
+      const others = M.list.filter((n) => n.box && !movingSet.has(n.id) && visibleAt(level, n.kind, n.spine)).map((n) => n.box!);
+      drag.current = { t: "move", id: hit, ids: free, sx: p.x, sy: p.y, moved: false, box: unionBox(free.map((id) => boxOf(M, els, id)).filter(Boolean) as R[]), others };
+      return;
     }
     if (additive) { drag.current = { t: "marquee", x0: p.x, y0: p.y, add: true }; setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
     setSel(null);
@@ -225,10 +258,13 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     if (d.t === "draw") { d.x1 = p.x; d.y1 = p.y; setDrawBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
     if (d.t === "marquee") { setMarquee({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
     if (d.t === "move") {
-      const dx = p.x - d.sx, dy = p.y - d.sy;
+      let dx = p.x - d.sx, dy = p.y - d.sy;
       if (!d.moved && Math.hypot(dx, dy) < 3) return;
       const el = baseEls.find((e) => e.id === d.id);
       if (el?.kind === "link") return;
+      if (snapOn && !ev.altKey && d.box) {
+        const r = smartSnap(d.box, d.others, dx, dy, 5 / view.k); dx = r.dx; dy = r.dy; setGuides(r.guides);
+      } else setGuides([]);
       d.moved = true; setDraft(moveMany(baseEls, M, d.ids, dx, dy)); return;
     }
     if (d.t === "resize") {
@@ -243,7 +279,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   };
 
   const onUp = () => {
-    const d = drag.current; drag.current = null;
+    const d = drag.current; drag.current = null; setGuides([]);
     if (!d) return;
     if (d.t === "draw") { setDrawBox(null); create(d.tool, d.x0, d.y0, d.x1, d.y1); return; }
     if (d.t === "marquee") {
@@ -321,16 +357,126 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     commitEls(front ? bringToFront(frozen, selEl.id) : sendToBack(frozen, selEl.id));
   };
 
-  // teclado: desfazer/refazer, excluir, setas, Esc
+  /* --- área de transferência, alinhamento, trava, nome no lugar (RF-170 a RF-174) ----------- */
+
+  const copy = (cut = false) => {
+    if (!selIds.length) return;
+    clip.current = copyEls(els, selIds); pasteN.current = 0;
+    try { localStorage.setItem("acd-design-clip", JSON.stringify(clip.current)); } catch { /* sem armazenamento */ }
+    if (cut) { commitEls(removeEls(els, selIds)); setSel(null); flash(`${selIds.length} recortado(s).`); }
+    else flash(`${selIds.length} copiado(s). Ctrl+V cola.`);
+  };
+  const paste = (at?: { x: number; y: number }) => {
+    let c = clip.current;
+    if (!c.length) { try { c = JSON.parse(localStorage.getItem("acd-design-clip") || "[]"); } catch { c = []; } }
+    if (!c.length) { flash("Nada copiado ainda."); return; }
+    let dx: number, dy: number;
+    if (at) {
+      const bs = c.map((e) => (e.at ? { x: e.at[0], y: e.at[1], w: e.at[2], h: e.at[3] } : M.byId.get(e.id)?.box)).filter(Boolean) as R[];
+      const u = unionBox(bs); dx = u ? at.x - u.x : 20; dy = u ? at.y - u.y : 20;
+    } else { pasteN.current += 1; dx = dy = 20 * pasteN.current; }
+    const r = pasteEls(els, M, c, snap(dx), snap(dy));
+    commitEls(r.els); setSelIds(r.ids);
+  };
+  const duplicate = () => { if (!selIds.length) return; const r = pasteEls(els, M, copyEls(els, selIds), 20, 20); commitEls(r.els); setSelIds(r.ids); };
+  const align = (m: AlignMode) => commitEls(alignEls(els, M, selIds, m));
+  const distribute = (a: "h" | "v") => commitEls(distributeEls(els, M, selIds, a));
+  const same = (d: "w" | "h") => commitEls(sameSize(els, M, selIds, d));
+  const toggleLock = () => {
+    const anyUnlocked = selIds.some((id) => !els.find((e) => e.id === id)?.style?.locked);
+    styleMany(selIds, { locked: anyUnlocked || undefined });
+    flash(anyUnlocked ? "Travado: não move nem redimensiona." : "Destravado.");
+  };
+  const renameEl = (id: string, name: string, cadastro: boolean) => {
+    const el = els.find((e) => e.id === id); if (!el || name === el.name) return;
+    const next: Partial<LandscapeData> = { mapElements: els.map((e) => (e.id === id ? { ...e, name } : e)) };
+    if (cadastro && el.kind === "layer" && el.groupId) next.groups = data.groups.map((g) => (g.id === el.groupId ? { ...g, title: name } : g));
+    if (cadastro && el.kind === "box" && el.categoryIds?.length === 1) next.categories = data.categories.map((c) => (c.id === el.categoryIds![0] ? { ...c, title: name } : c));
+    commit(next);
+  };
+  /** nome igual ao do cadastro: renomear no lugar também renomeia a camada/componente */
+  const linkedName = (el: MapElement) =>
+    (el.kind === "layer" && data.groups.find((g) => g.id === el.groupId)?.title === el.name) ||
+    (el.kind === "box" && el.categoryIds?.length === 1 && data.categories.find((c) => c.id === el.categoryIds![0])?.title === el.name);
+  const startInline = (id: string) => {
+    const el = els.find((e) => e.id === id);
+    if (!el || el.kind === "spacer") return;
+    setSel(id); setInline({ id, value: el.name });
+  };
+  /** aproxima até o elemento (ou a seleção): no Auto, o nível acompanha e mostra o que tem dentro */
+  const zoomTo = (ids: string[]) => {
+    const st = stageRef.current, u = unionBox(ids.map((id) => boxOf(M, els, id)).filter(Boolean) as R[]);
+    if (!st || !u) return;
+    const k = Math.min(6, (st.clientWidth - 80) / u.w, (st.clientHeight - 80) / u.h);
+    setView({ k, x: st.clientWidth / 2 - (u.x + u.w / 2) * k, y: st.clientHeight / 2 - (u.y + u.h / 2) * k });
+  };
+
+  /* --- exportar e importar (RF-175) ---------------------------------------------------------- */
+
+  const fileBase = (data.settings.projectName || "arquitetura").normalize("NFD").replace(/[^\w-]+/g, "-").toLowerCase();
+  const doExport = async (kind: "drawio" | "svg" | "png" | "json") => {
+    setIoMenu(null);
+    try {
+      if (kind === "drawio") download(`${fileBase}.drawio`, toDrawio(M, els, data.settings.projectName || "Arquitetura"), "application/xml");
+      else if (kind === "svg") download(`${fileBase}-nivel-${level}.svg`, toSvg(M, level), "image/svg+xml");
+      else if (kind === "png") download(`${fileBase}-nivel-${level}.png`, await svgToPng(toSvg(M, level)));
+      else download(`${fileBase}-desenho.json`, JSON.stringify({ format: "acd-map/1", elements: els }, null, 2), "application/json");
+      flash("Arquivo exportado.");
+    } catch { flash("Não foi possível exportar."); }
+  };
+  const onImportFile = async (f: File) => {
+    try {
+      const text = await f.text();
+      let imported: MapElement[], skipped = 0;
+      if (/^\s*[[{]/.test(text)) {
+        const j = JSON.parse(text);
+        imported = (Array.isArray(j) ? j : j.elements || []) as MapElement[];
+        if (!imported.every((e) => e && typeof e.id === "string" && typeof e.kind === "string")) throw new Error("JSON sem elementos do desenho.");
+      } else ({ els: imported, skipped } = await fromDrawio(text, new Set(els.map((e) => e.id)), uid));
+      // ligações com o cadastro só valem se a camada/componente existe
+      const groups = new Set(data.groups.map((g) => g.id)), cats = new Set(data.categories.map((c) => c.id));
+      imported = imported.map((e) => ({ ...e, groupId: e.groupId && groups.has(e.groupId) ? e.groupId : undefined,
+        categoryIds: e.categoryIds?.filter((c) => cats.has(c)).length ? e.categoryIds.filter((c) => cats.has(c)) : undefined }));
+      if (!imported.length) { flash("Nenhum elemento encontrado no arquivo."); return; }
+      setPendingImport({ els: imported, skipped, name: f.name });
+    } catch (e) { flash(e instanceof Error ? e.message : "Arquivo não reconhecido."); }
+  };
+  const applyImport = (mode: "add" | "replace") => {
+    if (!pendingImport) return;
+    const inc = pendingImport.els;
+    if (mode === "replace") commitEls(inc);
+    else {
+      // ids repetidos ganham ids novos (e as referências acompanham)
+      const taken = new Set(els.map((e) => e.id)), ren = new Map<string, string>();
+      inc.forEach((e) => { if (taken.has(e.id)) ren.set(e.id, uid(e.kind)); });
+      const fix = (id?: string) => (id && ren.has(id) ? ren.get(id) : id);
+      commitEls([...els, ...inc.map((e) => ({ ...e, id: fix(e.id)!, parentId: fix(e.parentId), sourceId: fix(e.sourceId), targetId: fix(e.targetId) }))]);
+    }
+    flash(`${inc.length} elementos importados${pendingImport.skipped ? ` (${pendingImport.skipped} ignorados)` : ""}. Ctrl+Z desfaz.`);
+    setPendingImport(null); setTimeout(fit, 50);
+  };
+
+  // teclado: atalhos no estilo draw.io / Excalidraw
   useEffect(() => {
+    const onUpKey = (ev: KeyboardEvent) => { if (ev.code === "Space") spaceDown.current = false; };
     const onKey = (ev: KeyboardEvent) => {
       const t = ev.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
-      const mod = ev.ctrlKey || ev.metaKey;
-      if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
-      if (mod && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
-      if (ev.key === "Escape") { setTool("select"); setLinkFrom(null); setSel(null); return; }
-      if (mod && ev.key.toLowerCase() === "a") { ev.preventDefault(); setSelIds(els.filter((e) => e.kind !== "spacer").map((e) => e.id)); return; }
+      const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
+      if (ev.code === "Space") { spaceDown.current = true; ev.preventDefault(); return; }
+      if (mod && k === "z") { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
+      if (mod && k === "y") { ev.preventDefault(); redo(); return; }
+      if (mod && k === "c") { ev.preventDefault(); copy(); return; }
+      if (mod && k === "x") { ev.preventDefault(); copy(true); return; }
+      if (mod && k === "v") { ev.preventDefault(); paste(); return; }
+      if (mod && k === "d") { ev.preventDefault(); duplicate(); return; }
+      if (mod && ev.shiftKey && k === "l") { ev.preventDefault(); toggleLock(); return; }
+      if (ev.key === "Escape") { setTool("select"); setLinkFrom(null); setSel(null); setMenu(null); return; }
+      if (mod && k === "a") { ev.preventDefault(); setSelIds(els.filter((e) => e.kind !== "spacer").map((e) => e.id)); return; }
+      if (ev.shiftKey && ev.key === "!") { fit(); return; } // Shift+1: ajustar tudo
+      if (ev.shiftKey && ev.key === "@") { zoomTo(selIds); return; } // Shift+2: ajustar à seleção
+      if (!mod && !ev.altKey && TOOL_BY_KEY.has(k) && !(selIds.length && k.startsWith("arrow"))) { setTool(TOOL_BY_KEY.get(k)!); setLinkFrom(null); return; }
+      if (ev.key === "F2" || ev.key === "Enter") { if (sel) { ev.preventDefault(); ev.key === "Enter" && ev.shiftKey ? zoomTo([sel]) : startInline(sel); } return; }
       if (!selIds.length) return;
       if (ev.key === "Delete" || ev.key === "Backspace") {
         ev.preventDefault();
@@ -341,7 +487,8 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       if (arrows[ev.key]) { ev.preventDefault(); commitEls(moveMany(els, M, selIds, ...arrows[ev.key])); }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onUpKey);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onUpKey); };
   });
 
   /* --- versões ---------------------------------------------------------------------------- */
@@ -369,8 +516,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     if (e.kind === "link") {
       const a = e.sourceId && boxOf(M, els, e.sourceId), b = e.targetId && boxOf(M, els, e.targetId);
       if (!a || !b) return null;
-      const p = linkPoints(a, b);
-      return <line key={e.id} data-hit={e.id} x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke="transparent" strokeWidth={10 / view.k} className="cursor-pointer" />;
+      return <path key={e.id} data-hit={e.id} d={linkGeom(a, b, e.style?.route).d} fill="none" stroke="transparent" strokeWidth={10 / view.k} className="cursor-pointer" />;
     }
     if (e.style?.points) {
       const [x1, y1, x2, y2] = e.style.points;
@@ -393,8 +539,8 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     const hs = 7 / view.k, sw = 1.5 / view.k;
     if (selEl.kind === "link") {
       const a = selEl.sourceId && boxOf(M, els, selEl.sourceId), b = selEl.targetId && boxOf(M, els, selEl.targetId);
-      if (!a || !b) return null; const p = linkPoints(a, b);
-      return <line x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2} stroke="#6366f1" strokeWidth={3 / view.k} strokeOpacity={0.45} pointerEvents="none" />;
+      if (!a || !b) return null;
+      return <path d={linkGeom(a, b, selEl.style?.route).d} fill="none" stroke="#6366f1" strokeWidth={3 / view.k} strokeOpacity={0.45} pointerEvents="none" />;
     }
     if (selEl.style?.points) {
       const [x1, y1, x2, y2] = selEl.style.points;
@@ -430,7 +576,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
           {TOOLS.map((t, i) => (
             <React.Fragment key={t.id}>
               {(i === 1 || i === 5 || i === 10) && <span className="w-px bg-slate-200 mx-0.5" />}
-              <button title={`${t.label} — ${t.hint}`} aria-label={t.label} aria-pressed={tool === t.id}
+              <button title={`${t.label} (${t.key}) — ${t.hint}`} aria-label={t.label} aria-pressed={tool === t.id}
                 onClick={() => { setTool(t.id); setLinkFrom(null); }}
                 className={cn("h-8 px-2 rounded-lg flex items-center gap-1 text-[11px] font-bold transition-colors",
                   tool === t.id ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100")}>
@@ -440,11 +586,11 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
           ))}
         </div>
         <div className="flex gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]" role="group" aria-label="Nível que está sendo editado">
-          {([0, 1, 2] as Level[]).map((l) => (
-            <button key={l} aria-pressed={level === l} onClick={() => { setLevel(l); setSelIds([]); }}
-              title={`Ver e editar a aparência do nível ${l} (${LEVEL_NAMES[l]})`}
-              className={cn("h-8 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap", level === l ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>
-              {l} · {LEVEL_NAMES[l]}
+          {(["auto", 0, 1, 2] as LevelMode[]).map((l) => (
+            <button key={String(l)} aria-pressed={levelMode === l} onClick={() => { setLevelMode(l); setSelIds([]); }}
+              title={l === "auto" ? "O nível acompanha o zoom: aproxime para entrar nos componentes e nos sistemas" : `Ver e editar a aparência do nível ${l} (${LEVEL_NAMES[l]})`}
+              className={cn("h-8 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap", levelMode === l ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>
+              {l === "auto" ? <>Auto <span className="opacity-70">· {level}</span></> : <>{l} · {LEVEL_NAMES[l]}</>}
             </button>
           ))}
         </div>
@@ -454,9 +600,27 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
           <IconBtn label="Diminuir zoom" onClick={() => zoom(1 / 1.25)}><ZoomOut size={14} /></IconBtn>
           <span className="text-[10px] font-bold text-slate-500 w-10 text-center self-center">{Math.round(view.k * 100)}%</span>
           <IconBtn label="Aumentar zoom" onClick={() => zoom(1.25)}><ZoomIn size={14} /></IconBtn>
-          <IconBtn label="Ajustar à tela" onClick={fit}><Maximize2 size={14} /></IconBtn>
+          <IconBtn label="Ajustar à tela (Shift+1)" onClick={fit}><Maximize2 size={14} /></IconBtn>
+          <IconBtn label="Ajustar à seleção (Shift+2)" onClick={() => zoomTo(selIds)} disabled={!selIds.length}><Focus size={14} /></IconBtn>
+          <button title="Guias inteligentes: encaixar nas bordas e centros das outras caixas (Alt ao arrastar desliga)" aria-pressed={snapOn} onClick={() => setSnapOn((v) => !v)}
+            className={cn("h-8 w-8 rounded-lg flex items-center justify-center", snapOn ? "bg-indigo-50 text-indigo-600" : "text-slate-400 hover:bg-slate-100")}><Magnet size={14} /></button>
         </div>
         <div className="flex gap-1 ml-auto">
+          <div className="relative">
+            <button onClick={() => setIoMenu(ioMenu === "export" ? null : "export")} aria-expanded={ioMenu === "export"} className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"><Download size={13} /> Exportar</button>
+            {ioMenu === "export" && (
+              <div className="absolute right-0 top-10 z-30 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-[12px]" role="menu">
+                <MenuItem onClick={() => doExport("drawio")} label="draw.io (.drawio)" hint="Abre no app.diagrams.net com camadas, módulos e sistemas" />
+                <MenuItem onClick={() => doExport("svg")} label={`SVG · nível ${level}`} hint="Imagem vetorial do nível que está na tela" />
+                <MenuItem onClick={() => doExport("png")} label={`PNG · nível ${level}`} hint="Imagem em alta resolução (2x)" />
+                <MenuItem onClick={() => doExport("json")} label="Desenho (JSON)" hint="Elementos do desenho, para reimportar" />
+                <p className="px-2.5 py-1.5 text-[10.5px] text-slate-500 border-t border-slate-100 mt-1">Cadastro completo: menu <b>Planilha</b> no cabeçalho.</p>
+              </div>
+            )}
+          </div>
+          <button onClick={() => fileRef.current?.click()} title="Importar um arquivo do draw.io (.drawio/.xml) ou um desenho JSON" className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"><Upload size={13} /> Importar</button>
+          <input ref={fileRef} type="file" accept=".drawio,.xml,.json,application/xml,application/json" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onImportFile(f); }} />
           <div className="relative">
             <button onClick={() => setAskVersion(askVersion === null ? "" : null)} aria-expanded={askVersion !== null} className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1"><Save size={13} /> Salvar versão</button>
             {askVersion !== null && (
@@ -481,7 +645,21 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
         <div ref={stageRef} className="e2e-canvas relative flex-1 overflow-hidden h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] select-none">
           <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full touch-none" data-lod={level === 0 ? "overview" : "detail"} data-level={level}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-            onDoubleClick={() => document.getElementById("designer-name")?.focus()}>
+            onDoubleClick={(ev) => {
+              // a captura do ponteiro redireciona o evento para o <svg>: procura o elemento sob o cursor
+              const under = document.elementFromPoint(ev.clientX, ev.clientY);
+              const hit = (under?.closest("[data-hit]") as HTMLElement | null)?.dataset.hit;
+              if (hit) startInline(hit); else if (tool === "select") { const p = toCanvas(ev); create("text", p.x, p.y, p.x, p.y); }
+            }}
+            onContextMenu={(ev) => {
+              ev.preventDefault();
+              const under = document.elementFromPoint(ev.clientX, ev.clientY);
+              const hit = (under?.closest("[data-hit]") as HTMLElement | null)?.dataset.hit;
+              if (hit && !selIds.includes(hit)) setSel(hit);
+              const r = stageRef.current!.getBoundingClientRect(), mh = hit || selIds.length ? 470 : 50;
+              // o menu abre para cima/esquerda quando não cabe abaixo/à direita
+              setMenu({ x: Math.min(ev.clientX - r.left, r.width - 250), y: Math.max(4, Math.min(ev.clientY - r.top, r.height - mh)) });
+            }}>
             <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
               <rect x={M.root.box!.x} y={M.root.box!.y} width={M.root.box!.w} height={M.root.box!.h} fill="none" stroke="#e2e8f0" strokeDasharray="6 6" pointerEvents="none" />
               <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: svgHtml }} />
@@ -490,8 +668,37 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
               {selection}
               {preview}
               {marqueeRect}
+              {guides.map((g, i) => g.x !== undefined
+                ? <line key={i} x1={g.x} x2={g.x} y1={g.from} y2={g.to} stroke="#ec4899" strokeWidth={1 / view.k} strokeDasharray={`${3 / view.k} ${2 / view.k}`} pointerEvents="none" />
+                : <line key={i} y1={g.y} y2={g.y} x1={g.from} x2={g.to} stroke="#ec4899" strokeWidth={1 / view.k} strokeDasharray={`${3 / view.k} ${2 / view.k}`} pointerEvents="none" />)}
             </g>
           </svg>
+          {inline && (() => {
+            const b = boxOf(M, els, inline.id), el = els.find((e) => e.id === inline.id);
+            if (!b || !el) return null;
+            const done = (save: boolean) => { if (save) renameEl(inline.id, inline.value.trim() || el.name, !!linkedName(el)); setInline(null); };
+            return (
+              <textarea autoFocus value={inline.value} aria-label="Editar nome"
+                onChange={(e) => setInline({ ...inline, value: e.target.value })}
+                onBlur={() => done(true)}
+                onKeyDown={(e) => { if (e.key === "Escape") done(false); else if (e.key === "Enter" && !e.shiftKey && el.kind !== "text") { e.preventDefault(); done(true); } }}
+                onFocus={(e) => e.target.select()}
+                className="absolute z-20 resize-none rounded-md border-2 border-indigo-500 bg-white/95 px-2 py-1 text-[13px] font-semibold text-slate-800 shadow-lg outline-none"
+                style={{ left: view.x + b.x * view.k, top: view.y + b.y * view.k, width: Math.max(140, b.w * view.k), height: Math.max(34, Math.min(120, b.h * view.k)) }} />
+            );
+          })()}
+          {menu && (
+            <ContextMenu x={menu.x} y={menu.y} n={selIds.length} locked={selIds.some((id) => els.find((e) => e.id === id)?.style?.locked)}
+              onClose={() => setMenu(null)}
+              act={{
+                copy: () => copy(), cut: () => copy(true), paste: () => paste(), duplicate, lock: toggleLock,
+                front: () => reorder(true), back: () => reorder(false), rename: () => sel && startInline(sel), zoom: () => zoomTo(selIds),
+                align, distribute,
+                remove: () => { if (selIds.length === 1) removeSel(false); else { commitEls(removeEls(els, selIds)); setSel(null); } },
+              }} />
+          )}
+          <Minimap M={M} html={svgHtml} level={level} view={view} stage={stageRef}
+            onCenter={(x, y) => setView((v) => { const st = stageRef.current!; return { ...v, x: st.clientWidth / 2 - x * v.k, y: st.clientHeight / 2 - y * v.k }; })} />
           <div className="absolute left-3 bottom-3 max-w-[70%] bg-white/95 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
             {msg || hint}
           </div>
@@ -499,23 +706,46 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
 
         {/* propriedades */}
         <aside className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] p-4 space-y-4 text-[12px]" aria-label="Propriedades">
-          {selIds.length > 1 ? (
+          <div className="flex gap-0.5 bg-slate-100 rounded-lg p-[3px] -mt-1" role="tablist">
+            {([["props", "Propriedades", SlidersHorizontal], ["tree", "Estrutura", ListTree]] as const).map(([id, label, Icon]) => (
+              <button key={id} role="tab" aria-selected={panel === id} onClick={() => setPanel(id)}
+                className={cn("flex-1 h-7 rounded-md text-[11px] font-bold flex items-center justify-center gap-1", panel === id ? "bg-white text-slate-800 shadow-sm" : "text-slate-500")}>
+                <Icon size={12} /> {label}
+              </button>
+            ))}
+          </div>
+          {panel === "tree" ? (
+            <Outline els={els} selIds={selIds} onPick={(id, add) => { setSelIds((cur) => (add ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id])); zoomTo([id]); }} />
+          ) : selIds.length > 1 ? (
             <MultiProperties level={level} els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
+              onAlign={align} onDistribute={distribute} onSame={same} onLock={toggleLock} onDuplicate={duplicate}
               onRemove={() => { commitEls(removeEls(els, selIds)); setSel(null); }} onClear={() => setSel(null)} />
           ) : !selEl ? <Help level={level} onSelectKind={selectKind} /> : (
             <Properties key={selEl.id} level={level} el={selEl} data={data} els={els} M={M}
               onPatch={(p) => patch(selEl.id, p)} onStyle={(p) => patchStyle(selEl.id, p)}
-              onRename={(name, cadastro) => {
-                const next: Partial<LandscapeData> = { mapElements: els.map((e) => (e.id === selEl.id ? { ...e, name } : e)) };
-                if (cadastro && selEl.kind === "layer" && selEl.groupId) next.groups = data.groups.map((g) => (g.id === selEl.groupId ? { ...g, title: name } : g));
-                if (cadastro && selEl.kind === "box" && selEl.categoryIds?.length === 1) next.categories = data.categories.map((c) => (c.id === selEl.categoryIds![0] ? { ...c, title: name } : c));
-                commit(next);
-              }}
+              onRename={(name, cadastro) => renameEl(selEl.id, name, cadastro)}
+              onLock={toggleLock} onDuplicate={duplicate} onZoom={() => zoomTo([selEl.id])}
               onRemove={removeSel} onReorder={reorder} onOpenSystem={onOpenSystem} onAddSystem={onAddSystem}
               onSelect={(id) => setSel(id)} />
           )}
         </aside>
       </div>
+
+      {pendingImport && (
+        <div className="fixed inset-0 z-[80] bg-slate-900/30 flex items-center justify-center p-4" onClick={() => setPendingImport(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Importar desenho">
+            <h3 className="text-[15px] font-extrabold text-slate-800">Importar “{pendingImport.name}”</h3>
+            <p className="text-[12px] text-slate-600">{pendingImport.els.length} elementos encontrados{pendingImport.skipped ? `, ${pendingImport.skipped} ignorados (formas que o mapa não representa)` : ""}.
+              Camadas e componentes do cadastro <b>não</b> são criados: caixas sem ligação ficam só no desenho e podem ser ligadas pelo painel do módulo.</p>
+            <div className="grid gap-2">
+              <button onClick={() => applyImport("add")} className="h-9 rounded-lg bg-indigo-600 text-white text-[12px] font-bold hover:bg-indigo-700">Adicionar ao desenho atual</button>
+              <button onClick={() => { if (window.confirm("Substituir todo o desenho pelo arquivo? O cadastro não muda e Ctrl+Z desfaz.")) applyImport("replace"); }}
+                className="h-9 rounded-lg border border-rose-200 text-rose-700 text-[12px] font-bold hover:bg-rose-50">Substituir o desenho</button>
+              <button onClick={() => setPendingImport(null)} className="h-8 rounded-lg text-[12px] font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {versions && (
         <div className="fixed inset-0 z-[80] bg-slate-900/30 flex items-center justify-center p-4" onClick={() => setVersions(null)}>
@@ -570,9 +800,10 @@ const SizeSelect: React.FC<{ label: string; value?: number; mixed?: boolean; onC
 );
 
 const MultiProperties: React.FC<{
+  onAlign: (m: AlignMode) => void; onDistribute: (a: "h" | "v") => void; onSame: (d: "w" | "h") => void; onLock: () => void; onDuplicate: () => void;
   level: Level; els: MapElement[]; ids: string[]; onStyle: (p: Partial<MapStyle>) => void;
   onSelectKind: (k: MapElementKind[]) => void; onRemove: () => void; onClear: () => void;
-}> = ({ level, els, ids, onStyle, onSelectKind, onRemove, onClear }) => {
+}> = ({ level, els, ids, onStyle, onSelectKind, onRemove, onClear, onAlign, onDistribute, onSame, onLock, onDuplicate }) => {
   const sel = els.filter((e) => ids.includes(e.id));
   const count = new Map<string, number>(); sel.forEach((e) => count.set(KIND_LABEL[e.kind], (count.get(KIND_LABEL[e.kind]) || 0) + 1));
   const same = <K extends keyof MapStyle>(k: K) => { const v = sel.map((e) => e.style?.[k]); return v.every((x) => x === v[0]) ? { value: v[0], mixed: false } : { value: undefined, mixed: true }; };
@@ -585,6 +816,16 @@ const MultiProperties: React.FC<{
         <button onClick={onClear} className="text-[10.5px] text-indigo-600 hover:underline">limpar</button>
       </div>
       <p className="text-[11px] text-slate-500">{[...count.entries()].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ")}</p>
+      <Section title="Organizar">
+        <AlignBar n={sel.length} onAlign={onAlign} onDistribute={onDistribute} />
+        <div className="grid grid-cols-2 gap-1">
+          <button onClick={() => onSame("w")} className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50">Mesma largura</button>
+          <button onClick={() => onSame("h")} className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50">Mesma altura</button>
+          <button onClick={onDuplicate} className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1"><CopyPlus size={11} /> Duplicar</button>
+          <button onClick={onLock} className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1"><Lock size={11} /> Travar/destravar</button>
+        </div>
+        <p className="text-[10.5px] text-slate-500">Referência para "mesma largura/altura": o primeiro selecionado.</p>
+      </Section>
       <Section title="Fonte">
         <LevelNote level={level} />
         <SizeSelect label="Tamanho do título/nome" value={size.value as number | undefined} mixed={size.mixed} onChange={(v) => onStyle({ [K.size]: v })} />
@@ -623,7 +864,17 @@ const Help: React.FC<{ level: Level; onSelectKind: (k: MapElementKind[]) => void
     <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400 pt-1">Selecionar vários</h3>
     <p className="text-[11px] leading-relaxed">Shift (ou Ctrl/Cmd) + clique soma à seleção; Shift + arrastar no fundo seleciona tudo o que estiver dentro do retângulo; Ctrl+A seleciona tudo. Com vários selecionados, mude fonte e cores de todos de uma vez.</p>
     <SelectKindButtons onSelectKind={onSelectKind} />
-    <p className="text-[11px] text-slate-500 leading-relaxed">Atalhos: Ctrl+Z desfaz, Ctrl+Shift+Z refaz, Delete remove do desenho, setas movem (Shift = 10 px), Esc cancela. Tudo grava sozinho; use <b>Salvar versão</b> antes de mudanças grandes.</p>
+    <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-400 pt-1">Atalhos</h3>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
+      {([["V · 1–4 · T R O L A C", "ferramentas (selecionar, camada, módulo, bloco, moldura, texto, retângulo, elipse, linha, seta, conexão)"],
+        ["Espaço + arrastar", "navegar (ou botão do meio)"], ["Duplo clique", "editar o nome no lugar; no fundo, novo texto"],
+        ["F2 / Enter", "renomear o selecionado"], ["Ctrl C · X · V · D", "copiar, recortar, colar, duplicar"],
+        ["Ctrl Z / Ctrl ⇧ Z", "desfazer / refazer"], ["Ctrl ⇧ L", "travar / destravar"], ["⇧1 / ⇧2", "ajustar tudo / à seleção"],
+        ["Setas (⇧ = 10)", "mover"], ["Alt ao arrastar", "sem guias"], ["Botão direito", "menu de ações"]] as [string, string][]).map(([k, v]) => (
+        <React.Fragment key={k}><dt className="font-mono text-[10px] text-slate-500 whitespace-nowrap">{k}</dt><dd>{v}</dd></React.Fragment>
+      ))}
+    </dl>
+    <p className="text-[11px] text-slate-500 leading-relaxed">No nível <b>Auto</b> o zoom troca o nível: aproxime para entrar nos componentes e depois nos sistemas. Tudo grava sozinho; use <b>Salvar versão</b> antes de mudanças grandes. <b>Exportar</b> gera draw.io, SVG, PNG ou JSON; <b>Importar</b> lê arquivos do draw.io.</p>
   </div>
 );
 
@@ -635,6 +886,7 @@ interface PropsPanel {
   onRename: (name: string, cadastro: boolean) => void;
   onRemove: (withCadastro: boolean) => void; onReorder: (front: boolean) => void;
   onOpenSystem: (id: string) => void; onAddSystem: (categoryId: string) => void; onSelect: (id: string) => void;
+  onLock: () => void; onDuplicate: () => void; onZoom: () => void;
 }
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -656,7 +908,7 @@ const ColorRow: React.FC<{ label: string; value?: string; onChange: (v: string |
   </div>
 );
 
-const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, onStyle, onRename, onRemove, onReorder, onOpenSystem, onAddSystem, onSelect }) => {
+const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, onStyle, onRename, onRemove, onReorder, onOpenSystem, onAddSystem, onSelect, onLock, onDuplicate, onZoom }) => {
   const [name, setName] = useState(el.name);
   const st = el.style || {};
   const linkedGroup = el.kind === "layer" && el.groupId ? data.groups.find((g) => g.id === el.groupId) : undefined;
@@ -677,6 +929,12 @@ const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, on
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">{KIND_LABEL[el.kind]}</span>
         <span className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]" title={el.id}>{el.id}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-1">
+        <button onClick={onZoom} title="Aproximar (Shift+2): no Auto, mostra o nível de dentro" className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1"><Focus size={11} /> Entrar</button>
+        <button onClick={onDuplicate} title="Duplicar (Ctrl+D)" className="h-7 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1"><CopyPlus size={11} /> Duplicar</button>
+        <button onClick={onLock} title="Travar/destravar (Ctrl+Shift+L)" aria-pressed={!!st.locked} className={cn("h-7 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1", st.locked ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          {st.locked ? <><Lock size={11} /> Travado</> : <><Unlock size={11} /> Travar</>}</button>
       </div>
 
       {el.kind !== "spacer" && (
@@ -742,6 +1000,14 @@ const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, on
           <div className="text-[11px] text-slate-600 space-y-1">
             <div>De: <button className="text-indigo-700 hover:underline" onClick={() => onSelect(el.sourceId!)}>{els.find((e) => e.id === el.sourceId)?.name || el.sourceId}</button></div>
             <div>Para: <button className="text-indigo-700 hover:underline" onClick={() => onSelect(el.targetId!)}>{els.find((e) => e.id === el.targetId)?.name || el.targetId}</button></div>
+          </div>
+          <div className="flex gap-1">
+            {(["straight", "orth"] as const).map((r) => (
+              <button key={r} onClick={() => onStyle({ route: r === "straight" ? undefined : r })}
+                className={cn("flex-1 h-7 rounded-lg border text-[10.5px] font-bold", (st.route || "straight") === r ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}>
+                {r === "straight" ? "╱ Reta" : "┘ Cotovelo"}
+              </button>
+            ))}
           </div>
           <button onClick={() => onPatch({ sourceId: el.targetId, targetId: el.sourceId })} className="h-7 px-2 rounded-lg border border-slate-200 text-[11px] font-bold hover:bg-slate-50 flex items-center gap-1"><Link2 size={12} /> Inverter sentido</button>
         </Section>
