@@ -720,7 +720,28 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
             <MultiProperties level={level} els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
               onAlign={align} onDistribute={distribute} onSame={same} onLock={toggleLock} onDuplicate={duplicate}
               onRemove={() => { commitEls(removeEls(els, selIds)); setSel(null); }} onClear={() => setSel(null)} />
-          ) : !selEl ? <Help level={level} onSelectKind={selectKind} /> : (
+          ) : !selEl ? (
+            <>
+              {level === 2 && (() => {
+                const boxes = els.filter((e) => e.kind === "box" || e.kind === "actor"), ids = boxes.map((e) => e.id);
+                const common = <K extends "sysSize" | "size">(k: K) => { const v = boxes.map((e) => e.style?.[k]); return v.every((x) => x === v[0]) ? { value: v[0], mixed: false } : { value: undefined, mixed: true }; };
+                const sys = common("sysSize"), tit = common("size");
+                const withSys = M.caps.filter((c) => c.systems.length), over = withSys.filter((c) => !c.chip || c.chip.items.some((i) => i.more)).length;
+                return (
+                  <Section title="Padrão para todos os módulos">
+                    <SizeSelect label="Tamanho dos sistemas" value={sys.value} mixed={sys.mixed} onChange={(v) => styleMany(ids, { sysSize: v })} />
+                    <SizeSelect label="Tamanho do título" value={tit.value} mixed={tit.mixed} onChange={(v) => styleMany(ids, { size: v })} />
+                    <p className={cn("text-[10.5px] rounded-lg px-2 py-1.5 border", over ? "text-amber-800 bg-amber-50 border-amber-200" : "text-slate-500 bg-slate-50 border-slate-200")}>
+                      {over ? `${over} de ${withSys.length} módulos com sistemas não comportam todas as etiquetas nesse tamanho (mostram "+N"). Aumente essas caixas ou reduza a fonte.`
+                        : `Todos os ${withSys.length} módulos com sistemas comportam as etiquetas.`}
+                    </p>
+                    <p className="text-[10.5px] text-slate-500">Vale para os {ids.length} módulos de uma vez (Ctrl+Z desfaz). "Padrão" volta ao tamanho automático.</p>
+                  </Section>
+                );
+              })()}
+              <Help level={level} onSelectKind={selectKind} />
+            </>
+          ) : (
             <Properties key={selEl.id} level={level} el={selEl} data={data} els={els} M={M}
               onPatch={(p) => patch(selEl.id, p)} onStyle={(p) => patchStyle(selEl.id, p)}
               onRename={(name, cadastro) => renameEl(selEl.id, name, cadastro)}
@@ -1054,6 +1075,13 @@ const Properties: React.FC<PropsPanel> = ({ level, el, data, els, M, onPatch, on
           {isBox && level === 2 && (
             <SizeSelect label="Tamanho dos sistemas" value={st.sysSize} onChange={(v) => onStyle({ sysSize: v })} />
           )}
+          {isBox && level === 2 && (() => {
+            const more = n?.chip?.items.find((c) => c.more)?.more, total = n?.systems.length || 0;
+            if (!total) return null;
+            return more || !n?.chip
+              ? <p className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">Nesse tamanho {more ? `${more} de ${total} sistemas não cabem (aparece "+${more}")` : "nenhum sistema cabe"}: aumente a altura da caixa ou reduza as fontes.</p>
+              : <p className="text-[10.5px] text-slate-500">Os {total} sistemas cabem na caixa (fonte {n.chip.font.toFixed(1).replace(".", ",")} pt).</p>;
+          })()}
           {el.kind === "text" && (
             <div className="flex items-center gap-2">
               <select value={st.size || 10} onChange={(e) => onStyle({ size: Number(e.target.value) === 10 ? undefined : Number(e.target.value) })} className={cn(inputCls, "w-24")} aria-label="Tamanho da fonte">

@@ -22,7 +22,10 @@ sistemas, além de textos, molduras, formas, cores e conexões, com o resultado 
   conexão, fonte do texto, posição e tamanho numéricos, frente/trás, excluir do desenho ou também do
   cadastro.
 - **Fonte** (v2.4): tamanho do título/nome de cada camada, bloco, moldura e módulo, e dos sistemas dentro
-  do módulo. "Padrão" volta ao tamanho automático, igual para todas as caixas do mesmo tipo.
+  do módulo. "Padrão" volta ao tamanho automático, igual para todas as caixas do mesmo tipo. Desde a 2.9.1 o
+  tamanho escolhido é exato: no nível 2 o título do módulo aberto usa o tamanho do título e as etiquetas usam
+  o tamanho dos sistemas; o que não cabe vira "+N sistemas" e o painel avisa. No nível 2, sem nada
+  selecionado, **Padrão para todos os módulos** aplica os dois tamanhos a todos os módulos de uma vez.
 - **Seleção múltipla** (v2.4): Shift/Ctrl/Cmd + clique soma; Shift + arrastar no fundo seleciona por
   área; Ctrl+A tudo; botões "Todas as camadas", "Todos os módulos"… Com vários selecionados: fonte,
   cores, mover juntos (arrastar ou setas) e remover do desenho.

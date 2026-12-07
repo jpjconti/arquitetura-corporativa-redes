@@ -129,7 +129,7 @@ nenhum elemento em cor sólida (v2.9); laranja `#ea580c` só na seleção (borda
 | Bloco | — | fundo `#f3f6fb` sem contorno; título em caixa alta `#5b6b82` |
 | Módulo | — | fundo `#edf3fe`, borda `#a9c0e6`; nome `#13325f` 600; hover `#dde9fd` com borda `#3b6fd8` |
 | Módulo aberto (nível 2) | — | fundo branco; título no canto `#13325f` 700; etiquetas brancas com borda `#d3dcea` e avatar colorido; sem sistemas → tracejado `#cdd6e3` e "Nenhum sistema cadastrado"; muitos para o zoom → "N sistemas · aproxime para ver" |
-| Barramento / camada `barra` | igual às camadas (v2.9): `#eaf1fd`, borda `#6b8fd1`, título `#0b2a5b` girado | `#eaf1fd` / `#edf3fe` com título girado |
+| Barramento / camada `barra` | igual às camadas (v2.9): `#eaf1fd`, borda `#6b8fd1`, título `#0b2a5b` girado | igual às camadas (2.9.1): branco, borda `#9fb2cc`, título `#0f2547` girado |
 | Moldura | tracejado `#9aa9bf`; rótulo em caixa alta `#64748b` | idem |
 | Domínios externos (zona só com caixas) | cartão igual ao das camadas (v2.9) | moldura tracejada; caixas externas brancas tracejadas |
 

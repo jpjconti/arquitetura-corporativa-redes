@@ -44,9 +44,9 @@
 .e2e-svg .cap.actor > rect.b { fill: var(--sf, #fff); stroke: var(--ss, var(--z-line)); stroke-dasharray: 4 3; }
 .e2e-svg .cap.actor .lbl, .e2e-svg .cap.actor .lbl tspan { fill: var(--fc, var(--text)); font-weight: 500; }
 .e2e-svg .cap.open > rect.b { fill: var(--sf, #fff); stroke: var(--ss, var(--c-line)); }
-/* barramento: mesmo tom das camadas (v2.9, sem destaque) */
-.e2e-svg .cap.spine > rect.b { fill: var(--sf, var(--l0-fill)); stroke: var(--ss, var(--l0-line)); stroke-width: 1.2; }
-.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: var(--fc, var(--l0-ink)); font-weight: 600; letter-spacing: .02em; }
+/* barramento: igual às camadas em cada nível (nível 1 e 2: cartão branco, borda e título das camadas) */
+.e2e-svg .cap.spine > rect.b { fill: var(--sf, var(--l-fill)); stroke: var(--ss, var(--l-line)); stroke-width: 1.2; }
+.e2e-svg .cap.spine .lbl, .e2e-svg .cap.spine .lbl tspan, .e2e-svg .cap.spine .tl { fill: var(--fc, var(--l-ink)); font-weight: 700; letter-spacing: .02em; }
 
 /* interação */
 .e2e-svg .n { cursor: pointer; }
@@ -89,11 +89,13 @@
 .e2e-svg .chip .cn { fill: var(--cc, var(--text)); font-weight: 500; }
 .e2e-svg .chip .avt { fill: #fff; font-weight: 700; }
 .e2e-svg .chip:hover > rect.cb { stroke: var(--c-hline); }
+.e2e-svg .chip.more > rect.cb { fill: var(--c-fill); stroke: var(--c-line); stroke-dasharray: 2 1.5; }
+.e2e-svg .chip.more .cn { fill: var(--c-ink); font-weight: 600; }
 .e2e-svg .chip.hl > rect.cb { fill: var(--sel); stroke: var(--sel); }
 .e2e-svg .chip.hl .cn { fill: #fff; }
 
 /* camada no estilo "barra": faixa estreita, título girado à esquerda */
-.e2e-svg .layer.bar > rect.b { fill: var(--sf, var(--c-fill)); stroke: var(--ss, var(--l-line)); }
+.e2e-svg .layer.bar > rect.b { fill: var(--sf, var(--l-fill)); stroke: var(--ss, var(--l-line)); stroke-width: 1.2; }
 .e2e-svg .layer.bar .lt, .e2e-svg .layer.bar .lt tspan { fill: var(--fc, var(--l-ink)); }
 .e2e-svg[data-lod=overview] .layer.bar > rect.b { fill: var(--of, var(--l0-fill)); stroke: var(--os, var(--l0-line)); }
 .e2e-svg[data-lod=overview] .layer.bar .ot, .e2e-svg[data-lod=overview] .layer.bar .ot tspan { fill: var(--oc, var(--l0-ink)); }
