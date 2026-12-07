@@ -11,6 +11,8 @@ Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
   ignorava o tamanho escolhido. Agora os dois são respeitados; quando os sistemas não cabem na caixa, a
   última etiqueta vira "+N sistemas" e o painel avisa quantos ficaram de fora (RF-157).
 - Módulos com sistemas demais para a caixa mostram o que cabe e "+N sistemas", em vez de só "aproxime para ver".
+- Barramento (Data Source & Consumers Adapters) e camadas em barra nos níveis 1 e 2 com a mesma cor das
+  demais camadas (cartão branco), não mais o azul claro do nível 0 (RF-167).
 
 ### Adicionado
 - Modo desenho, nível 2, sem seleção: bloco **Padrão para todos os módulos** — tamanho dos sistemas e do
