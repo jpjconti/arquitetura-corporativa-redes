@@ -158,7 +158,7 @@ o botão **Adicionar sistema em …** (inferior direito; acima dos controles no 
 
 **Modo desenho** (`MapDesigner`, admin): moldura índigo (`ring-indigo-100`) em volta do mapa; barra de
 ferramentas com botões de 32 px (ativo `indigo-600` com texto branco); canvas com o mesmo desenho do
-mapa, seletor Auto/0/1/2 (ativo `slate-900`), guias inteligentes rosa `#ec4899`, minimapa de 176 px no canto inferior direito, menu do botão direito e abas Propriedades/Estrutura no painel; seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades de 288 px à
+mapa, seletor Auto/0/1/2 (ativo `slate-900`), guias inteligentes rosa `#ec4899`, menu do botão direito e abas Propriedades/Estrutura no painel; seleção tracejada `indigo-500` com alças brancas de 7 px; painel de propriedades recolhível de 288 px à
 direita com seções em caixa alta 10 px; paleta de 20 cores + seletor livre. Conexões: linha
 `slate-500` 1,3 px com seta, rótulo em pill branca; textos livres `slate-700`.
 

@@ -8,6 +8,7 @@ import { LandscapeData, Tool, Category, Group, LandscapeSettings, Tag, UseCase }
 import { initialData } from '../data/initialData';
 import { fetchLandscapeData, saveLandscapeData, fetchImageByRef, fetchC4DiagramJson } from '../services/api';
 import { canWrite } from '../services/auth';
+import { ApiError } from '../services/http';
 
 export function useLandscape() {
   const [data, setData] = useState<LandscapeData>(initialData);
@@ -180,60 +181,88 @@ export function useLandscape() {
     }
   }, [data, isLoaded]);
 
-  // Save data to servidor on change with progressive fallback
-  const syncToservidor = async (currentData: LandscapeData) => {
-    if (!isLoaded) return;
-    const isAuth = canWrite();
-    if (!isAuth) return;
+  // Gravação automática (RF-178): uma por vez. Uma edição feita durante a gravação espera ela terminar e
+  // vai na seguinte, já com a revisão nova — duas gravações da mesma aba nunca conflitam entre si.
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const savingRef = useRef(false);
+  const conflictRef = useRef(false);
+  const failuresRef = useRef(0);
+  const timerRef = useRef<number | undefined>(undefined);
 
+  const scheduleSave = (ms: number) => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(saveNow, ms);
+  };
+
+  const saveNow = async () => {
+    if (savingRef.current || conflictRef.current || !canWrite()) return;
+    const snapshot = dataRef.current;
+    const text = JSON.stringify(snapshot);
+    if (text === lastSavedDataStringRef.current) return;
+    savingRef.current = true;
     setIsSyncing(true);
+    // Até a gravação terminar, recarregar a página usa a cópia local
+    localStorage.setItem("boxinbox_has_unsynced_changes", "true");
     try {
-      await saveLandscapeData(currentData);
-      console.log("[servidor] Changes saved to the server.");
-      
-      // Update our database string reference, so subsequent edits are detected from this point
-      lastSavedDataStringRef.current = JSON.stringify(currentData);
-
-      localStorage.removeItem("boxinbox_has_unsynced_changes");
+      await saveLandscapeData(snapshot);
+      lastSavedDataStringRef.current = text;
+      failuresRef.current = 0;
       setDbError(null);
       setIsLocalFallback(false);
+      if (JSON.stringify(dataRef.current) === text) localStorage.removeItem("boxinbox_has_unsynced_changes");
+      else scheduleSave(1000);
     } catch (e: any) {
-      const errorString = String(e?.message || e);
-      console.error("[servidor] Database write failed. Retaining modifications locally.", errorString);
-      
-      // Mark as unsynced so that reload uses this local copy as source of truth
-      localStorage.setItem("boxinbox_has_unsynced_changes", "true");
+      const message = String(e?.message || e);
+      console.error("[servidor] Falha ao gravar; as mudanças continuam neste navegador.", message);
       setIsLocalFallback(true);
-
-      setDbError(errorString.startsWith("conflict") ? "conflict" : "write-error");
+      if (message.startsWith("conflict")) {
+        conflictRef.current = true; // quem decide é a pessoa; não insiste a cada edição
+        setDbError("conflict");
+      } else {
+        // Falha passageira: tenta de novo sozinho e só avisa a partir da terceira
+        const transient = !(e instanceof ApiError) || e.status >= 500 || e.status === 429;
+        failuresRef.current += 1;
+        if (!transient || failuresRef.current > 2) setDbError("write-error");
+        if (transient) scheduleSave(Math.min(30000, 1000 * 2 ** failuresRef.current));
+      }
     } finally {
+      savingRef.current = false;
       setIsSyncing(false);
     }
   };
 
   useEffect(() => {
-    if (!isLoaded) return;
-    const isAuth = canWrite();
-    if (!isAuth) return;
-
-    // Check if the current state is identical to our last fetched/cached cloud state representation
-    const currentString = JSON.stringify(data);
-    if (currentString === lastSavedDataStringRef.current) {
-      console.log("[Sync] Data is identical to last known healthy state. Skipping write to avoid quota consumer waste.");
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      // Mark as unsynced until the actual write completes successfully
-      localStorage.setItem("boxinbox_has_unsynced_changes", "true");
-      syncToservidor(data);
-    }, 1000);
-    return () => clearTimeout(timer);
+    if (!isLoaded || conflictRef.current || !canWrite()) return;
+    if (JSON.stringify(data) === lastSavedDataStringRef.current) return;
+    scheduleSave(1000);
   }, [data, isLoaded]);
+
+  /** conflito real: grava o que está na tela por cima da versão do servidor */
+  const keepLocalVersion = async () => {
+    try {
+      await fetchLandscapeData(); // atualiza a revisão de base
+    } catch {
+      return; // sem servidor: o aviso continua na tela
+    }
+    conflictRef.current = false;
+    lastSavedDataStringRef.current = "";
+    setDbError(null);
+    saveNow();
+  };
+
+  /** conflito real: descarta o que está na tela e carrega a versão do servidor */
+  const useServerVersion = () => {
+    localStorage.removeItem("boxinbox_has_unsynced_changes");
+    window.location.reload();
+  };
 
   const refreshData = async () => {
     setIsSyncing(true);
     try {
+      window.clearTimeout(timerRef.current);
+      while (savingRef.current) await new Promise((r) => setTimeout(r, 100));
+      window.clearTimeout(timerRef.current);
       console.log('Manually refreshing landscape data from servidor...');
       const serverData = await fetchLandscapeData();
       if (serverData) {
@@ -249,6 +278,10 @@ export function useLandscape() {
         
         setData(result);
         lastSavedDataStringRef.current = JSON.stringify(result);
+        localStorage.removeItem("boxinbox_has_unsynced_changes");
+        conflictRef.current = false;
+        failuresRef.current = 0;
+        setDbError(null);
         console.log('Successfully refreshed data from servidor');
       }
     } catch (e) {
@@ -459,6 +492,8 @@ export function useLandscape() {
     deleteUseCase,
     moveUseCase,
     refreshData,
+    keepLocalVersion,
+    useServerVersion,
     setImageDataUrl,
   };
 }

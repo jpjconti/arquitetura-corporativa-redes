@@ -17,6 +17,9 @@ import { ApiError, api } from "./http";
 
 /** Revisão do cadastro no servidor; enviada a cada gravação para detectar edições concorrentes. */
 let currentRevision: number | null = null;
+/** Identifica esta aba e a ordem dos envios: o servidor distingue repetição da própria aba de edição concorrente. */
+const clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+let saveSeq = 0;
 const assetCache: Record<string, string> = {};
 
 async function putAsset(id: string, content: string) {
@@ -57,7 +60,7 @@ export const saveLandscapeData = async (data: LandscapeData) => {
   for (const u of copy.useCases || []) u.imageUrl = offload(u.imageUrl, `usecase_${u.id}`);
   await Promise.all(jobs);
 
-  const qs = currentRevision !== null ? `?baseRevision=${currentRevision}` : "";
+  const qs = `?clientId=${clientId}&seq=${++saveSeq}` + (currentRevision !== null ? `&baseRevision=${currentRevision}` : "");
   try {
     const report = await api<{ revision: number }>(`/api/landscape${qs}`, { method: "PUT", json: copy });
     currentRevision = report.revision;

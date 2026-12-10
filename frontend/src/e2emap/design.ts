@@ -236,6 +236,17 @@ export function sameSize(els: MapElement[], M: Model, ids: string[], dim: "w" | 
   return items.slice(1).reduce((acc, { id, b }) => setRect(acc, M, id, { ...b, w: dim === "w" ? ref.w : b.w, h: dim === "h" ? ref.h : b.h }), els);
 }
 
+/** Caixas dos selecionados que podem mudar de tamanho juntas (sem travados, conexões e linhas). */
+export const resizable = (els: MapElement[], M: Model, ids: string[]) => movable(els, M, ids).filter((i) => !i.el.style?.points);
+
+/** Mesmo tamanho para várias caixas (RF-180). `dir` diz a borda puxada: a oposta fica parada. */
+export function resizeAll(els: MapElement[], M: Model, items: { id: string; b: Box }[], size: { w?: number; h?: number }, dir = "se"): MapElement[] {
+  return items.reduce((acc, { id, b }) => {
+    const w = size.w === undefined ? b.w : Math.max(16, size.w), h = size.h === undefined ? b.h : Math.max(12, size.h);
+    return setRect(acc, M, id, { x: dir.includes("w") ? b.x + b.w - w : b.x, y: dir.includes("n") ? b.y + b.h - h : b.y, w, h });
+  }, els);
+}
+
 function movable(els: MapElement[], M: Model, ids: string[]) {
   return ids.map((id) => ({ id, el: els.find((e) => e.id === id), b: boxOf(M, els, id) }))
     .filter((i): i is { id: string; el: MapElement; b: Box } => !!i.el && !!i.b && i.el.kind !== "link" && !i.el.style?.locked);

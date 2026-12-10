@@ -158,12 +158,15 @@ export default function App() {
     isSyncing,
     refreshData,
     replaceData,
+    keepLocalVersion,
+    useServerVersion,
     dbError,
     isLocalFallback,
     setImageDataUrl,
   } = useLandscape();
 
   const [isBannerDismissed, setIsBannerDismissed] = useState(false);
+  useEffect(() => setIsBannerDismissed(false), [dbError]); // aviso novo aparece mesmo se o anterior foi dispensado
 
   useEffect(() => {
     if (data.settings.projectName) {
@@ -487,8 +490,8 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
-      {dbError && !isBannerDismissed && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 shrink-0 z-30 transition-all shadow-sm">
+      {dbError && (dbError === "conflict" || !isBannerDismissed) && (
+        <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-2xl bg-amber-50 border border-amber-200 rounded-xl text-amber-900 z-[70] shadow-lg">
           <div className="w-full px-4 py-2 sm:py-2.5 flex items-start sm:items-center justify-between gap-3 text-xs sm:text-[11px] md:text-xs">
             <div className="flex items-start sm:items-center gap-2.5">
               <div className="p-1 rounded bg-amber-100 text-amber-700 shrink-0 mt-0.5 sm:mt-0 flex items-center justify-center">
@@ -498,7 +501,13 @@ export default function App() {
                 {dbError === "conflict" ? (
                   <>
                     <strong className="font-extrabold uppercase tracking-wide text-amber-800 mr-2 text-[10px] sm:text-[11px] bg-amber-200/40 px-1.5 py-0.5 rounded">Edição concorrente:</strong>
-                    Outra pessoa salvou o cadastro enquanto você editava. Suas alterações estão guardadas neste navegador; recarregue a página para ver a versão atual antes de editar de novo.
+                    O cadastro foi salvo em outra aba ou por outra pessoa enquanto você editava. O salvamento está parado até você escolher:
+                    <span className="flex flex-wrap gap-2 mt-2">
+                      <button onClick={() => { if (window.confirm("Descartar suas alterações e carregar a versão do servidor?")) useServerVersion(); }}
+                        className="h-8 px-3 rounded-lg border border-amber-300 bg-white font-bold hover:bg-amber-100">Usar a versão do servidor</button>
+                      <button onClick={() => { if (window.confirm("Gravar a sua versão por cima da que está no servidor? As mudanças feitas lá serão perdidas.")) keepLocalVersion(); }}
+                        className="h-8 px-3 rounded-lg border border-amber-300 bg-white font-bold hover:bg-amber-100">Manter a minha versão</button>
+                    </span>
                   </>
                 ) : dbError === "unsynced-local-changes" ? (
                   <>
@@ -513,13 +522,13 @@ export default function App() {
                 )}
               </div>
             </div>
-            <button
+            {dbError !== "conflict" && <button
               onClick={() => setIsBannerDismissed(true)}
               className="p-1 hover:bg-amber-100 rounded-md text-amber-700 hover:text-amber-900 shrink-0 transition-colors"
               title="Dispensar aviso"
             >
               <X size={14} className="stroke-[2.5]" />
-            </button>
+            </button>}
           </div>
         </div>
       )}
@@ -668,7 +677,7 @@ export default function App() {
               "w-2 h-2 rounded-full",
               !isLoaded ? "bg-amber-400 animate-pulse" : (dbError ? "bg-amber-500 animate-pulse" : (isSyncing ? "bg-indigo-500 animate-pulse" : "bg-emerald-500"))
             )} />
-            <span className="text-[9px] font-black tracking-widest uppercase text-slate-500">
+            <span className="text-[9px] font-black tracking-widest uppercase text-slate-500 min-w-[104px]">
               {dbError ? "Cache local" : (isSyncing ? "Salvando..." : "Servidor ativo")}
             </span>
           </div>

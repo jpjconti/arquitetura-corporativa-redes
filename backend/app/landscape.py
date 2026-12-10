@@ -64,8 +64,9 @@ def _clean(d: dict) -> dict:
     return {k: v for k, v in d.items() if v is not None}
 
 
-def get_settings_row(db: Session) -> ProjectSettings:
-    row = db.get(ProjectSettings, 1)
+def get_settings_row(db: Session, lock: bool = False) -> ProjectSettings:
+    """Linha única de configurações e revisão. `lock` serializa as gravações do cadastro."""
+    row = db.get(ProjectSettings, 1, with_for_update=True, populate_existing=True) if lock else db.get(ProjectSettings, 1)
     if row is None:
         row = ProjectSettings(id=1, data={"projectName": "Nova arquitetura"}, revision=0)
         db.add(row)
@@ -234,7 +235,7 @@ def _int(v: Any) -> int | None:
 
 def sync(db: Session, payload: dict[str, Any], base_revision: int | None = None) -> dict[str, Any]:
     """Grava o landscape completo. Retorna um resumo com contagens e itens descartados."""
-    settings_row = get_settings_row(db)
+    settings_row = get_settings_row(db, lock=True)
     if base_revision is not None and base_revision != settings_row.revision:
         raise ConflictError(settings_row.revision)
 

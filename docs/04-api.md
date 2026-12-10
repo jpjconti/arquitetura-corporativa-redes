@@ -14,7 +14,7 @@ para as chamadas). Perfis: **L** leitura, **E** editor, **A** admin; "—" = pú
 | `POST /users` | A | `{username, name, password, role}` → 201 |
 | `PATCH /users/{id}` | A | `{name?, role?, is_active?, password?}` |
 | `GET /landscape` | L | `LandscapeData` + `revision` |
-| `PUT /landscape?baseRevision=N` | E | grava o cadastro inteiro; 409 se a revisão mudou; resposta `{revision, counts, dropped}` |
+| `PUT /landscape?baseRevision=N` | E | grava o cadastro inteiro; 409 se a revisão mudou; `clientId` e `seq` (opcionais) identificam a aba e a ordem do envio, para repetir sem conflito; resposta `{revision, counts, dropped}` |
 | `GET /assets/{id}` | L | `{id, content}` |
 | `PUT /assets/{id}` | E | `{content}` (até 8 MB; 4 MB na Vercel) → 204 |
 | `GET /audit?limit=50` | E | últimos eventos |

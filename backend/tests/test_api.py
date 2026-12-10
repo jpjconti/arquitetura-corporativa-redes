@@ -77,6 +77,17 @@ def test_conflict_detection(editor):
     assert r.json()["detail"]["revision"] == 1
 
 
+def test_retry_after_lost_response_is_not_a_conflict(editor):
+    """RF-178: a mesma aba repete a gravação com a revisão antiga (resposta perdida)."""
+    put = lambda q: editor.put(f"/api/landscape?{q}", json=SAMPLE)  # noqa: E731
+    assert put("baseRevision=0&clientId=aba1&seq=1").json()["revision"] == 1
+    assert put("baseRevision=0&clientId=aba1&seq=2").json()["revision"] == 2
+    assert put("baseRevision=1&clientId=aba1&seq=1").status_code == 409  # envio atrasado
+    assert put("baseRevision=1&clientId=aba2&seq=9").status_code == 409  # outra aba
+    editor.put("/api/landscape", json=SAMPLE)  # outro cliente gravou no meio
+    assert put("baseRevision=2&clientId=aba1&seq=3").status_code == 409
+
+
 def test_cross_origin_write_blocked(editor):
     r = editor.put("/api/landscape", json=SAMPLE, headers={"origin": "https://evil.example"})
     assert r.status_code == 403

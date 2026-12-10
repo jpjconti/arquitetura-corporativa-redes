@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Atualizado em:** 07/12/2026 · **Versão:** 2.9.1 (ver [`CHANGELOG.md`](../CHANGELOG.md))
+**Atualizado em:** 10/12/2026 · **Versão:** 2.9.2 (ver [`CHANGELOG.md`](../CHANGELOG.md))
 
 ## Resumo
 
@@ -59,7 +59,7 @@ Resource) continuam onde estavam.
 | FT-16 | RAG e IA (usa a ficha dos sistemas) | implementado; depende das chaves em produção |
 | FT-17 | Ficha do sistema e edição pelo mapa | implementado (v2) |
 | FT-18 | Ferramenta genérica e Nova arquitetura | implementado (v2) |
-| FT-19 | Modo desenho estilo draw.io: níveis Auto/0/1/2, copiar/colar, alinhar, guias, estrutura, minimapa, exportar/importar draw.io/SVG/PNG (admin) | implementado (v2.9) |
+| FT-19 | Modo desenho estilo draw.io: níveis Auto/0/1/2, copiar/colar, alinhar, guias, estrutura, exportar/importar draw.io/SVG/PNG (admin) | implementado (v2.9) |
 
 Planejado: RF-035 (casos de uso como caminhos sobre o mapa). Parcial: RNF-062 (desempenho validado
 com 122 componentes, 160 elementos de desenho e 175 sistemas; meta de 300/2.000 não medida).

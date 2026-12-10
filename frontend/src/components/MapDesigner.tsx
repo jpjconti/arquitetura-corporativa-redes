@@ -9,18 +9,18 @@
  * Cada mudança grava no cadastro (camada/módulo novos viram camada/componente) e no desenho
  * (`mapElements`); desfazer/refazer na sessão e versões salvas no servidor.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MousePointer2, Layers, Box, Boxes, SquareDashed, Type, Square, Circle, Minus, MoveRight, Spline,
   Undo2, Redo2, Save, History, ZoomIn, ZoomOut, Maximize2, X, Trash2, Plus, ArrowUpToLine, ArrowDownToLine, Link2,
-  CopyPlus, Lock, Unlock, Download, Upload, ListTree, SlidersHorizontal, Magnet, Focus,
+  CopyPlus, Lock, Unlock, Download, Upload, ListTree, SlidersHorizontal, Magnet, Focus, PanelRightClose, PanelRightOpen,
 } from "lucide-react";
-import { AlignBar, ContextMenu, MenuItem, Minimap, Outline } from "./DesignerParts";
+import { AlignBar, ContextMenu, MenuItem, Outline } from "./DesignerParts";
 import type { Category, Group, LandscapeData, MapElement, MapElementKind, MapStyle } from "../types";
-import { buildModel, renderStatic, linkGeom, zoomLevels, FREE, type Box as R } from "../e2emap/engine";
+import { buildModel, renderStatic, linkGeom, zoomLevels, freezeTypography, FREE, type Box as R } from "../e2emap/engine";
 import {
   materialize, moveMany, setRect, setPoint, reparent, removeEls, containerAt, groupFor, descendants, boxOf,
-  freeze, bringToFront, sendToBack, uid, snap, lineBox, copyEls, pasteEls, alignEls, distributeEls, sameSize, smartSnap, unionBox,
+  freeze, bringToFront, sendToBack, uid, snap, lineBox, copyEls, pasteEls, alignEls, distributeEls, sameSize, resizable, resizeAll, smartSnap, unionBox,
   type AlignMode, type Guide,
 } from "../e2emap/design";
 import { toDrawio, fromDrawio, toSvg, svgToPng, download } from "../e2emap/interop";
@@ -46,8 +46,8 @@ type Tool = "select" | "layer" | "box" | "block" | "zone" | "text" | "rect" | "e
 type Drag =
   | { t: "pan"; sx: number; sy: number; vx: number; vy: number }
   | { t: "move"; id: string; ids: string[]; sx: number; sy: number; moved: boolean; box: R | null; others: R[] }
-  | { t: "marquee"; x0: number; y0: number; add: boolean }
-  | { t: "resize"; id: string; dir: string; start: R; sx: number; sy: number }
+  | { t: "marquee"; x0: number; y0: number; hit?: string }
+  | { t: "resize"; id: string; dir: string; start: R; many?: { id: string; b: R }[]; sx: number; sy: number }
   | { t: "point"; id: string; idx: 0 | 1 }
   | { t: "draw"; tool: Tool; x0: number; y0: number; x1: number; y1: number };
 
@@ -113,14 +113,22 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const past = useRef<LandscapeData[]>([]);
   const future = useRef<LandscapeData[]>([]);
   const [, bump] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [stageH, setStageH] = useState(480);
+  const [panelOpen, setPanelOpen] = useState(() => localStorage.getItem("acd-design-panel") !== "closed");
+  const togglePanel = () => setPanelOpen((v) => { localStorage.setItem("acd-design-panel", v ? "closed" : "open"); return !v; });
 
   // desenho automático vira editável na primeira abertura (sem gravar até a primeira mudança)
   const baseEls = useMemo(() => (data.mapElements?.length ? data.mapElements : materialize(data)), [data]);
   const els = draft ?? baseEls;
+  freezeTypography(!!draft); // antes de montar o modelo: vale para o layout e para o desenho
   const M = useMemo(() => buildModel({ ...data, mapElements: els }, data.settings.projectName), [data, els]);
   const levelAt = useMemo(() => zoomLevels(M), [M]);
   // "Auto": o nível segue o zoom, como no mapa (aproximar entra nos componentes e depois nos sistemas)
-  const level: Level = levelMode === "auto" ? levelAt(view.k) : levelMode;
+  // só o zoom troca o nível: editar uma caixa muda os limites, mas não pode trocar o nível no meio do ajuste
+  const autoLevel = useRef<{ k: number; level: Level }>({ k: NaN, level: 0 });
+  if (autoLevel.current.k !== view.k) autoLevel.current = { k: view.k, level: levelAt(view.k) };
+  const level: Level = levelMode === "auto" ? autoLevel.current.level : levelMode;
   const svgHtml = useMemo(() => renderStatic(M, level), [M, level]);
   const selEl = sel ? els.find((e) => e.id === sel) : undefined;
 
@@ -143,14 +151,47 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     past.current.push(data); onChange(nxt); setDraft(null); bump((n) => n + 1);
   }, [data, onChange]);
 
-  // ajusta o zoom ao abrir e guarda uma versão automática (o servidor não duplica)
+  // enquadra o que está desenhado, no centro da área (RF-179); até a pessoa navegar, acompanha o tamanho da área
+  const navigated = useRef(false);
   const fit = useCallback(() => {
-    const st = stageRef.current, b = M.root.box; if (!st || !b) return;
+    const st = stageRef.current; if (!st) return;
+    const boxes = els.filter((e) => e.kind !== "spacer").map((e) => boxOf(M, els, e.id)).filter(Boolean) as R[];
+    const b = unionBox(boxes) || M.root.box; if (!b) return;
     const k = Math.min((st.clientWidth - 40) / b.w, (st.clientHeight - 40) / b.h);
-    setView({ k, x: (st.clientWidth - b.w * k) / 2, y: (st.clientHeight - b.h * k) / 2 });
-  }, [M]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fit(); saveMapVersion("Automática ao abrir o Modo desenho").catch(() => undefined); }, []);
+    navigated.current = false;
+    setView({ k, x: (st.clientWidth - b.w * k) / 2 - b.x * k, y: (st.clientHeight - b.h * k) / 2 - b.y * k });
+  }, [M, els]);
+  const fitRef = useRef(fit); fitRef.current = fit;
+  useLayoutEffect(() => {
+    const st = stageRef.current!;
+    st.closest("main")?.scrollTo({ top: 0, behavior: "instant" });
+    let w = st.clientWidth, h = st.clientHeight;
+    fitRef.current();
+    const ro = new ResizeObserver(() => {
+      const dw = st.clientWidth - w, dh = st.clientHeight - h; if (!dw && !dh) return;
+      w += dw; h += dh;
+      // recolher o painel ou mudar a janela: mantém no centro o que estava no centro
+      if (navigated.current) setView((v) => ({ ...v, x: v.x + dw / 2, y: v.y + dh / 2 }));
+      else fitRef.current();
+    });
+    ro.observe(st);
+    return () => { ro.disconnect(); freezeTypography(false); };
+  }, []);
+  // o editor ocupa a altura que sobra na tela, para o desenho inteiro ficar à vista
+  useLayoutEffect(() => {
+    const st = stageRef.current!, main = st.closest("main"); if (!main) return;
+    const measure = () => {
+      const top = st.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      setStageH(Math.max(360, Math.round(main.clientHeight - top - 12)));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(main);
+    if (barRef.current) ro.observe(barRef.current); // a barra quebra em mais linhas em telas estreitas
+    measure();
+    return () => ro.disconnect();
+  }, []);
+  // versão automática ao abrir (o servidor não duplica)
+  useEffect(() => { saveMapVersion("Automática ao abrir o Modo desenho").catch(() => undefined); }, []);
 
   // Macro camadas (barra lateral) continua navegável: selecionar na lista seleciona no desenho
   useEffect(() => { e2eBridge.publish({ model: M, sel: sel || "e2e", empty: false }); }, [M, sel]);
@@ -226,6 +267,13 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       setLinkFrom(null); setTool("select"); return;
     }
     if (tool !== "select") { drag.current = { t: "draw", tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y }; setDrawBox({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
+    // vários selecionados: puxar a alça de um deixa todos os do mesmo tipo com o mesmo tamanho (RF-180)
+    if (handle?.dataset.of) {
+      const id = handle.dataset.of, kind = els.find((e) => e.id === id)?.kind, start = boxOf(M, els, id);
+      const many = resizable(els, M, selIds).filter((i) => i.el.kind === kind);
+      if (start) drag.current = { t: "resize", id, dir: handle.dataset.handle!, start, many, sx: p.x, sy: p.y };
+      return;
+    }
     if (handle && sel) {
       if (selEl?.style?.locked) { flash("Elemento travado."); return; }
       const h = handle.dataset.handle!;
@@ -234,8 +282,9 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       return;
     }
     const additive = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+    // Shift: arrastar seleciona por área (também dentro de uma camada); sem arrastar, soma ou tira o elemento
+    if (additive) { drag.current = { t: "marquee", x0: p.x, y0: p.y, hit }; setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
     if (hit) {
-      if (additive) { setSelIds((cur) => (cur.includes(hit) ? cur.filter((x) => x !== hit) : [...cur, hit])); return; }
       const ids = selIds.includes(hit) && selIds.length > 1 ? selIds : [hit];
       if (!selIds.includes(hit) || selIds.length === 1) setSel(hit);
       const free = ids.filter((id) => !els.find((e) => e.id === id)?.style?.locked);
@@ -246,14 +295,16 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       drag.current = { t: "move", id: hit, ids: free, sx: p.x, sy: p.y, moved: false, box: unionBox(free.map((id) => boxOf(M, els, id)).filter(Boolean) as R[]), others };
       return;
     }
-    if (additive) { drag.current = { t: "marquee", x0: p.x, y0: p.y, add: true }; setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
     setSel(null);
     drag.current = { t: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
   };
 
-  const onMove = (ev: React.PointerEvent) => {
+  // arraste: no máximo um redesenho por quadro da tela
+  const frame = useRef(0);
+  const lastMove = useRef<{ clientX: number; clientY: number; altKey: boolean } | null>(null);
+  const applyMove = (ev: { clientX: number; clientY: number; altKey: boolean }) => {
     const d = drag.current; if (!d) return;
-    if (d.t === "pan") { setView((v) => ({ ...v, x: d.vx + ev.clientX - d.sx, y: d.vy + ev.clientY - d.sy })); return; }
+    if (d.t === "pan") { navigated.current = true; setView((v) => ({ ...v, x: d.vx + ev.clientX - d.sx, y: d.vy + ev.clientY - d.sy })); return; }
     const p = toCanvas(ev);
     if (d.t === "draw") { d.x1 = p.x; d.y1 = p.y; setDrawBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
     if (d.t === "marquee") { setMarquee({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y }); return; }
@@ -273,19 +324,37 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       if (d.dir.includes("e")) r.w = s.w + dx;
       if (d.dir.includes("n")) { r.y = s.y + dy; r.h = s.h - dy; }
       if (d.dir.includes("s")) r.h = s.h + dy;
+      if (d.many) {
+        setDraft(resizeAll(baseEls, M, d.many, { w: /[ew]/.test(d.dir) ? r.w : undefined, h: /[ns]/.test(d.dir) ? r.h : undefined }, d.dir));
+        return;
+      }
       setDraft(setRect(baseEls, M, d.id, r)); return;
     }
     if (d.t === "point") setDraft(setPoint(baseEls, d.id, d.idx, p.x, p.y));
   };
 
+  const applyRef = useRef(applyMove); applyRef.current = applyMove;
+  const onMove = (ev: React.PointerEvent) => {
+    if (!drag.current) return;
+    lastMove.current = { clientX: ev.clientX, clientY: ev.clientY, altKey: ev.altKey };
+    if (!frame.current) frame.current = requestAnimationFrame(() => { frame.current = 0; if (lastMove.current) applyRef.current(lastMove.current); });
+  };
+
   const onUp = () => {
+    // forma nova: usa a última posição, mesmo que o quadro dela ainda não tenha saído
+    if (frame.current && drag.current?.t === "draw" && lastMove.current) applyMove(lastMove.current);
+    cancelAnimationFrame(frame.current); frame.current = 0;
     const d = drag.current; drag.current = null; setGuides([]);
     if (!d) return;
     if (d.t === "draw") { setDrawBox(null); create(d.tool, d.x0, d.y0, d.x1, d.y1); return; }
     if (d.t === "marquee") {
       const m = marquee; setMarquee(null); if (!m) return;
+      if (Math.hypot(m.x1 - m.x0, m.y1 - m.y0) * view.k < 4) {
+        const h = d.hit; if (h) setSelIds((cur) => (cur.includes(h) ? cur.filter((x) => x !== h) : [...cur, h]));
+        return;
+      }
       const x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1), y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
-      const inside = els.filter((e) => e.kind !== "spacer" && e.kind !== "link").filter((e) => {
+      const inside = els.filter((e) => e.kind !== "spacer" && e.kind !== "link" && (FREE.has(e.kind) || visibleAt(level, e.kind, M.byId.get(e.id)?.spine))).filter((e) => {
         const b = boxOf(M, els, e.id); return b && b.x >= x0 && b.y >= y0 && b.x + b.w <= x1 && b.y + b.h <= y1;
       }).map((e) => e.id);
       setSelIds((cur) => [...new Set([...cur, ...inside])]);
@@ -302,7 +371,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   useEffect(() => {
     const svg = svgRef.current; if (!svg) return;
     const onWheel = (ev: WheelEvent) => {
-      ev.preventDefault();
+      ev.preventDefault(); navigated.current = true;
       const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
       const f = Math.exp(-ev.deltaY * 0.0015);
       setView((v) => { const k = Math.min(6, Math.max(0.1, v.k * f)); return { k, x: px - (px - v.x) * (k / v.k), y: py - (py - v.y) * (k / v.k) }; });
@@ -311,6 +380,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     return () => svg.removeEventListener("wheel", onWheel);
   }, []);
   const zoom = (f: number) => {
+    navigated.current = true;
     const st = stageRef.current!; const px = st.clientWidth / 2, py = st.clientHeight / 2;
     setView((v) => { const k = Math.min(6, Math.max(0.15, v.k * f)); return { k, x: px - (px - v.x) * (k / v.k), y: py - (py - v.y) * (k / v.k) }; });
   };
@@ -407,6 +477,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   const zoomTo = (ids: string[]) => {
     const st = stageRef.current, u = unionBox(ids.map((id) => boxOf(M, els, id)).filter(Boolean) as R[]);
     if (!st || !u) return;
+    navigated.current = true;
     const k = Math.min(6, (st.clientWidth - 80) / u.w, (st.clientHeight - 80) / u.h);
     setView({ k, x: st.clientWidth / 2 - (u.x + u.w / 2) * k, y: st.clientHeight / 2 - (u.y + u.h / 2) * k });
   };
@@ -453,7 +524,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
       commitEls([...els, ...inc.map((e) => ({ ...e, id: fix(e.id)!, parentId: fix(e.parentId), sourceId: fix(e.sourceId), targetId: fix(e.targetId) }))]);
     }
     flash(`${inc.length} elementos importados${pendingImport.skipped ? ` (${pendingImport.skipped} ignorados)` : ""}. Ctrl+Z desfaz.`);
-    setPendingImport(null); setTimeout(fit, 50);
+    setPendingImport(null); setTimeout(() => fitRef.current(), 50);
   };
 
   // teclado: atalhos no estilo draw.io / Excalidraw
@@ -529,6 +600,13 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
     const b = boxOf(M, els, id); if (!b) return null;
     return <rect key={`ms-${id}`} x={b.x} y={b.y} width={b.w} height={b.h} fill="#6366f1" fillOpacity={0.06} stroke="#6366f1" strokeWidth={1.5 / view.k} pointerEvents="none" />;
   }) : null;
+  // alças dos selecionados: puxar uma muda o tamanho de todos
+  const multiHandles = selIds.length > 1 && tool === "select" ? resizable(els, M, selIds).map(({ id, b }) => {
+    const hs = 7 / view.k;
+    return ([["e", b.x + b.w, b.y + b.h / 2, "ew-resize"], ["s", b.x + b.w / 2, b.y + b.h, "ns-resize"], ["se", b.x + b.w, b.y + b.h, "nwse-resize"]] as [string, number, number, string][]).map(([h, x, y, cur]) => (
+      <rect key={`${id}-${h}`} data-handle={h} data-of={id} x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} rx={1.5 / view.k} fill="#fff" stroke="#6366f1" strokeWidth={1.5 / view.k} style={{ cursor: cur }} />
+    ));
+  }) : null;
   const marqueeRect = marquee && (
     <rect x={Math.min(marquee.x0, marquee.x1)} y={Math.min(marquee.y0, marquee.y1)} width={Math.abs(marquee.x1 - marquee.x0)} height={Math.abs(marquee.y1 - marquee.y0)}
       fill="#6366f1" fillOpacity={0.05} stroke="#6366f1" strokeWidth={1 / view.k} strokeDasharray={`${4 / view.k} ${3 / view.k}`} pointerEvents="none" />
@@ -570,7 +648,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
   return (
     <section className="bg-white border border-indigo-200 rounded-2xl overflow-hidden ring-2 ring-indigo-100" aria-label="Modo desenho">
       {/* barra de ferramentas */}
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50/60">
+      <div ref={barRef} className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50/60">
         <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 mr-1">Modo desenho</span>
         <div className="flex flex-wrap gap-0.5 bg-white border border-slate-200 rounded-xl p-[3px]" role="toolbar" aria-label="Ferramentas">
           {TOOLS.map((t, i) => (
@@ -642,7 +720,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
 
       <div className="flex">
         {/* canvas */}
-        <div ref={stageRef} className="e2e-canvas relative flex-1 overflow-hidden h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] select-none">
+        <div ref={stageRef} className="e2e-canvas relative flex-1 overflow-hidden min-w-0 select-none" style={{ height: stageH }}>
           <svg ref={svgRef} className="e2e-svg absolute inset-0 w-full h-full touch-none" data-lod={level === 0 ? "overview" : "detail"} data-level={level}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
             onDoubleClick={(ev) => {
@@ -665,6 +743,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
               <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: svgHtml }} />
               <g>{hits}{freeHits}</g>
               {multiOutline}
+              {multiHandles}
               {selection}
               {preview}
               {marqueeRect}
@@ -697,15 +776,17 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
                 remove: () => { if (selIds.length === 1) removeSel(false); else { commitEls(removeEls(els, selIds)); setSel(null); } },
               }} />
           )}
-          <Minimap M={M} html={svgHtml} level={level} view={view} stage={stageRef}
-            onCenter={(x, y) => setView((v) => { const st = stageRef.current!; return { ...v, x: st.clientWidth / 2 - x * v.k, y: st.clientHeight / 2 - y * v.k }; })} />
+          <button onClick={togglePanel} aria-expanded={panelOpen} title={panelOpen ? "Recolher o painel" : "Mostrar o painel (propriedades e estrutura)"} aria-label={panelOpen ? "Recolher o painel" : "Mostrar o painel"}
+            className="absolute right-2 top-2 z-10 h-8 w-8 rounded-lg border border-slate-200 bg-white shadow-sm flex items-center justify-center text-slate-600 hover:bg-slate-100">
+            {panelOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+          </button>
           <div className="absolute left-3 bottom-3 max-w-[70%] bg-white/95 border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] text-slate-600 shadow-sm">
             {msg || hint}
           </div>
         </div>
 
         {/* propriedades */}
-        <aside className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto h-[70vh] min-h-[480px] lg:h-[calc(100vh-200px)] p-4 space-y-4 text-[12px]" aria-label="Propriedades">
+        {panelOpen && <aside style={{ height: stageH }} className="w-72 shrink-0 border-l border-slate-100 overflow-y-auto p-4 space-y-4 text-[12px]" aria-label="Propriedades">
           <div className="flex gap-0.5 bg-slate-100 rounded-lg p-[3px] -mt-1" role="tablist">
             {([["props", "Propriedades", SlidersHorizontal], ["tree", "Estrutura", ListTree]] as const).map(([id, label, Icon]) => (
               <button key={id} role="tab" aria-selected={panel === id} onClick={() => setPanel(id)}
@@ -717,7 +798,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
           {panel === "tree" ? (
             <Outline els={els} selIds={selIds} onPick={(id, add) => { setSelIds((cur) => (add ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : [id])); zoomTo([id]); }} />
           ) : selIds.length > 1 ? (
-            <MultiProperties level={level} els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
+            <MultiProperties M={M} onResize={(ids, size) => commitEls(resizeAll(els, M, resizable(els, M, ids), size))} level={level} els={els} ids={selIds} onStyle={(p) => styleMany(selIds, p)} onSelectKind={selectKind}
               onAlign={align} onDistribute={distribute} onSame={same} onLock={toggleLock} onDuplicate={duplicate}
               onRemove={() => { commitEls(removeEls(els, selIds)); setSel(null); }} onClear={() => setSel(null)} />
           ) : !selEl ? (
@@ -749,7 +830,7 @@ export const MapDesigner: React.FC<Props> = ({ data, onChange, onExit, onOpenSys
               onRemove={removeSel} onReorder={reorder} onOpenSystem={onOpenSystem} onAddSystem={onAddSystem}
               onSelect={(id) => setSel(id)} />
           )}
-        </aside>
+        </aside>}
       </div>
 
       {pendingImport && (
@@ -822,9 +903,10 @@ const SizeSelect: React.FC<{ label: string; value?: number; mixed?: boolean; onC
 
 const MultiProperties: React.FC<{
   onAlign: (m: AlignMode) => void; onDistribute: (a: "h" | "v") => void; onSame: (d: "w" | "h") => void; onLock: () => void; onDuplicate: () => void;
+  M: ReturnType<typeof buildModel>; onResize: (ids: string[], size: { w?: number; h?: number }) => void;
   level: Level; els: MapElement[]; ids: string[]; onStyle: (p: Partial<MapStyle>) => void;
   onSelectKind: (k: MapElementKind[]) => void; onRemove: () => void; onClear: () => void;
-}> = ({ level, els, ids, onStyle, onSelectKind, onRemove, onClear, onAlign, onDistribute, onSame, onLock, onDuplicate }) => {
+}> = ({ M, onResize, level, els, ids, onStyle, onSelectKind, onRemove, onClear, onAlign, onDistribute, onSame, onLock, onDuplicate }) => {
   const sel = els.filter((e) => ids.includes(e.id));
   const count = new Map<string, number>(); sel.forEach((e) => count.set(KIND_LABEL[e.kind], (count.get(KIND_LABEL[e.kind]) || 0) + 1));
   const same = <K extends keyof MapStyle>(k: K) => { const v = sel.map((e) => e.style?.[k]); return v.every((x) => x === v[0]) ? { value: v[0], mixed: false } : { value: undefined, mixed: true }; };
@@ -837,6 +919,30 @@ const MultiProperties: React.FC<{
         <button onClick={onClear} className="text-[10.5px] text-indigo-600 hover:underline">limpar</button>
       </div>
       <p className="text-[11px] text-slate-500">{[...count.entries()].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(" · ")}</p>
+      <Section title="Tamanho de todos">
+        {[...new Set(resizable(els, M, ids).map((i) => i.el.kind))].map((kind) => {
+          const items = resizable(els, M, ids).filter((i) => i.el.kind === kind);
+          return (
+            <div key={kind} className="space-y-1">
+              <p className="text-[10.5px] text-slate-500">{items.length} {KIND_LABEL[kind].toLowerCase()}</p>
+              <div className="grid grid-cols-2 gap-1">
+                {([["w", "Largura"], ["h", "Altura"]] as const).map(([dim, label]) => {
+                  const v = items.map((i) => Math.round(i.b[dim])), cur = v.every((x) => x === v[0]) ? v[0] : undefined;
+                  return (
+                    <label key={dim} className="text-[10.5px] font-bold text-slate-600">{label}
+                      <input type="number" min={12} key={`${items.map((i) => i.id).join()}-${cur}`} defaultValue={cur ?? ""} placeholder="vários" aria-label={`${label}: ${KIND_LABEL[kind]}`}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                        onBlur={(e) => { const n = Number(e.target.value); if (e.target.value && Number.isFinite(n) && n > 0 && n !== cur) onResize(items.map((i) => i.id), { [dim]: n }); }}
+                        className={cn(inputCls, "px-1.5 mt-0.5")} />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-[10.5px] text-slate-500">Digite e tecle Enter, ou puxe a alça de qualquer caixa selecionada: todas do mesmo tipo ficam com o mesmo tamanho.</p>
+      </Section>
       <Section title="Organizar">
         <AlignBar n={sel.length} onAlign={onAlign} onDistribute={onDistribute} />
         <div className="grid grid-cols-2 gap-1">

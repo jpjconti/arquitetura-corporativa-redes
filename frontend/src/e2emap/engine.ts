@@ -269,7 +269,7 @@ function finish(root: MapNode, title: string, exact: boolean): Model {
   caps.forEach((c) => { c.vertical = c.box!.h > c.box!.w * 3; c.spine = exact && !!c.at && !!c.vertical; /* barramento vertical com posição própria */ });
   // fonte dos sistemas: uma só no mapa (a que cabe em ~70% dos módulos), menor só onde não cabe
   const fits = caps.filter((c) => c.systems.length && !c.spine).map((c) => chipFit(c, TYPE.chipMax)?.f ?? 0).sort((a, b) => a - b);
-  const chipG = fits.length ? Math.max(TYPE.chipMin, fits[Math.floor((fits.length - 1) * 0.3)]) : TYPE.chipMax;
+  const chipG = typoFrozen ? chipGlobal : fits.length ? Math.max(TYPE.chipMin, fits[Math.floor((fits.length - 1) * 0.3)]) : TYPE.chipMax;
   caps.forEach((c) => { c.chip = chipLayout(c, chipG); });
   chipGlobal = chipG;
   // espaço livre acima do primeiro filho: o título do contêiner não pode passar dele (sem sobreposição)
@@ -391,7 +391,12 @@ let chipGlobal: number = TYPE.chipMax;
 let capFs = new Map<string, number>();
 let ovFs: number = TYPE.ov, capG = 7;
 const capLabelBox = (b: Box) => ({ w: b.w - 10, h: b.h - 6 });
+/** durante um arraste no editor, os tamanhos automáticos ficam parados: sem isso, mexer numa caixa
+ * muda a fonte do mapa inteiro a cada quadro (a tela pisca) */
+let typoFrozen = false;
+export const freezeTypography = (on: boolean) => { typoFrozen = on; };
 function computeTypography(M: Model) {
+  if (typoFrozen) return;
   capFs = new Map();
   const groups = new Map<string, MapNode[]>();
   M.list.forEach((n) => {

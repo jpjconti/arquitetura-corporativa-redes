@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..landscape import assemble, sync
+from ..landscape import assemble, get_settings_row, sync
 from ..models import AuditLog, MapVersion, User
 from ..security import require_admin
 
@@ -50,6 +50,7 @@ def restore_version(version_id: int, user: User = Depends(require_admin), db: Se
     v = db.get(MapVersion, version_id)
     if not v:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Versão não encontrada.")
+    get_settings_row(db, lock=True)  # espera uma gravação em andamento antes de ler o cadastro
     data = assemble(db)
     data["mapElements"] = v.elements or []
     report = sync(db, data, data.pop("revision", None))

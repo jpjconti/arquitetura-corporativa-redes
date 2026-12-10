@@ -5,7 +5,7 @@
 
 /**
  * Peças do Modo desenho no estilo draw.io / Excalidraw (RF-170 a RF-176): menu do botão direito,
- * barra de alinhamento, árvore da estrutura e minimapa.
+ * barra de alinhamento e árvore da estrutura.
  */
 import React, { useMemo, useState } from "react";
 import {
@@ -13,7 +13,6 @@ import {
   AlignHorizontalSpaceAround, AlignVerticalSpaceAround, ChevronRight, Lock, Search,
 } from "lucide-react";
 import type { MapElement, MapElementKind } from "../types";
-import type { Model } from "../e2emap/engine";
 import type { AlignMode } from "../e2emap/design";
 import { cn } from "../lib/utils";
 
@@ -121,32 +120,6 @@ export const Outline: React.FC<{ els: MapElement[]; selIds: string[]; onPick: (i
       </label>
       <p className="text-[10.5px] text-slate-500">Clique seleciona e aproxima; Shift soma à seleção. Número = componentes do cadastro na caixa.</p>
       <ul className="-mx-1">{(kids.get("") || []).map((e) => row(e, 0))}</ul>
-    </div>
-  );
-};
-
-/** Minimapa: o desenho inteiro com o retângulo da área visível; clicar leva a vista até o ponto. */
-export const Minimap: React.FC<{
-  M: Model; html: string; level: number; view: { x: number; y: number; k: number }; stage: React.RefObject<HTMLDivElement | null>;
-  onCenter: (x: number, y: number) => void;
-}> = ({ M, html, level, view, stage, onCenter }) => {
-  const [hidden, setHidden] = useState(false);
-  const b = M.root.box!, W = 176, H = Math.max(60, Math.min(140, (b.h / b.w) * W));
-  const st = stage.current, vw = st ? st.clientWidth / view.k : 0, vh = st ? st.clientHeight / view.k : 0, vx = -view.x / view.k, vy = -view.y / view.k;
-  if (hidden) return <button onClick={() => setHidden(false)} className="absolute right-3 bottom-3 h-7 px-2 rounded-lg bg-white border border-slate-200 text-[10.5px] font-bold text-slate-500 shadow-sm">Minimapa</button>;
-  const go = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect(), s = Math.max(b.w / W, b.h / H);
-    onCenter(b.x + (ev.clientX - r.left - (W - b.w / s) / 2) * s, b.y + (ev.clientY - r.top - (H - b.h / s) / 2) * s);
-  };
-  return (
-    <div className="absolute right-3 bottom-3 bg-white/95 border border-slate-200 rounded-xl shadow-md p-1.5 hidden md:block">
-      <div className="flex items-center justify-between px-0.5 pb-1"><span className="text-[9.5px] font-black uppercase tracking-widest text-slate-400">Minimapa</span>
-        <button onClick={() => setHidden(true)} className="text-[10px] text-slate-400 hover:text-slate-600" aria-label="Esconder minimapa">✕</button></div>
-      <svg width={W} height={H} viewBox={`${b.x} ${b.y} ${b.w} ${b.h}`} className="e2e-svg block cursor-pointer" data-lod={level === 0 ? "overview" : "detail"} data-level={Math.min(level, 1)}
-        onPointerDown={go} onPointerMove={(e) => e.buttons === 1 && go(e)} role="img" aria-label="Minimapa do desenho">
-        <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: html }} />
-        <rect x={vx} y={vy} width={vw} height={vh} fill="#6366f1" fillOpacity={0.08} stroke="#6366f1" strokeWidth={Math.max(b.w / W, b.h / H) * 1.5} pointerEvents="none" />
-      </svg>
     </div>
   );
 };

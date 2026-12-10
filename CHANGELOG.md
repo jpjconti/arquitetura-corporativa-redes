@@ -3,6 +3,28 @@
 Mudanças relevantes do portal. Ids de requisito em `docs/requisitos/`, decisões em `docs/adr/`.
 Estado atual do projeto em [`docs/STATUS.md`](docs/STATUS.md).
 
+## 2.9.2 — 10/12/2026
+
+### Corrigido
+- Avisos falsos de **Edição concorrente** e de falha ao salvar durante os ajustes no Modo desenho (RF-178): as
+  gravações da mesma aba se sobrepunham e conflitavam entre si. Agora sai uma por vez; falhas passageiras são
+  repetidas sozinhas e só avisam na terceira; repetir uma gravação cuja resposta se perdeu não é conflito.
+- Num conflito real, o aviso oferece **Usar a versão do servidor** ou **Manter a minha versão**, e o salvamento
+  para até a escolha. Os avisos flutuam no rodapé, sem empurrar a tela.
+- Tela piscando no Modo desenho (RF-179): durante um arraste, as fontes e o nível não mudam sozinhos, e há no
+  máximo um redesenho por quadro.
+
+### Adicionado
+- Modo desenho: **tamanho de vários de uma vez** (RF-180) — largura e altura no painel ou puxando a alça de
+  qualquer selecionado. Shift + arrastar seleciona por área também dentro de uma camada.
+
+### Alterado
+- O Modo desenho abre com o desenho no centro e a área ajustada à altura da tela; o painel da direita pode ser
+  **recolhido** (a escolha fica guardada no navegador) (RF-179).
+
+### Removido
+- Minimapa do Modo desenho (RF-174), a pedido do time.
+
 ## 2.9.1 — 07/12/2026
 
 ### Corrigido
